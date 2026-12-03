@@ -10,26 +10,36 @@
     <!-- Supabase Library -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    <!-- التحقق الفوري من الحساب قبل تحميل الصفحة لتوجيه المستخدم تلقائياً إلى index.html -->
+    <!-- التحقق الفوري من الجلسة المحفوظة قبل تحميل الصفحة لتوجيه المستخدم إلى index.html -->
     <script>
-        (function redirectIfSessionExists() {
-            const path = window.location.pathname || '';
-            const fileName = path.split('/').pop().toLowerCase();
-            const isAlreadyIndex = fileName === 'index.html' || path === '/' || path === '';
+        (function instantSessionCheck() {
+            const path = (window.location.pathname || '').toLowerCase();
+            const cleanPath = path.split('?')[0].split('#')[0];
+            const isIndexPage = cleanPath.endsWith('/index.html') || cleanPath === 'index.html';
 
-            const rawUser = localStorage.getItem('zeno_current_user');
-            let hasSavedUser = false;
-
-            if (rawUser) {
-                try {
-                    const parsed = JSON.parse(rawUser);
-                    hasSavedUser = Boolean(parsed && (parsed.username || parsed.id || parsed.email || parsed.name));
-                } catch {
-                    hasSavedUser = Boolean(rawUser.trim());
+            function readStoredUser() {
+                const keys = ['zeno_current_user', 'zeno_session_backup'];
+                for (const key of keys) {
+                    const raw = localStorage.getItem(key);
+                    if (!raw || raw === 'null' || raw === 'undefined') continue;
+                    try {
+                        const obj = JSON.parse(raw);
+                        if (obj && (obj.id || obj.email || obj.username || obj.user || obj.name)) {
+                            localStorage.setItem('zeno_current_user', JSON.stringify(obj));
+                            return obj;
+                        }
+                    } catch {
+                        if (raw.trim()) {
+                            localStorage.setItem('zeno_current_user', raw.trim());
+                            return raw.trim();
+                        }
+                    }
                 }
+                return null;
             }
 
-            if (hasSavedUser && !isAlreadyIndex) {
+            const existingUser = readStoredUser();
+            if (existingUser && !isIndexPage) {
                 window.location.replace('index.html');
             }
         })();
@@ -285,20 +295,29 @@
         const isSafeMediaUrl = (url = '') => /^(https?:\/\/|blob:|data:video\/)/i.test(String(url).trim());
 
         function isCurrentPageIndex() {
-            const path = window.location.pathname || '';
-            const fileName = path.split('/').pop().toLowerCase();
-            return fileName === 'index.html' || path === '/' || path === '';
+            const cleanPath = (window.location.pathname || '').toLowerCase().split('?')[0].split('#')[0];
+            return cleanPath.endsWith('/index.html') || cleanPath === 'index.html';
         }
 
-        function saveSessionAndRedirectToIndex(sessionPayload) {
-            if (sessionPayload) {
-                localStorage.setItem('zeno_current_user', typeof sessionPayload === 'string' ? sessionPayload : JSON.stringify(sessionPayload));
-            }
+        function persistUserSession(userPayload) {
+            if (!userPayload) return false;
+            const serialized = typeof userPayload === 'string'
+                ? JSON.stringify({ username: userPayload.trim(), savedAt: Date.now() })
+                : JSON.stringify({ ...userPayload, savedAt: Date.now() });
+
+            localStorage.setItem('zeno_current_user', serialized);
+            localStorage.setItem('zeno_session_backup', serialized);
+
             if (!isCurrentPageIndex()) {
                 window.location.replace('index.html');
                 return true;
             }
             return false;
+        }
+
+        function clearUserSession() {
+            localStorage.removeItem('zeno_current_user');
+            localStorage.removeItem('zeno_session_backup');
         }
 
         function textToVector(text) {
@@ -326,10 +345,17 @@
             return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
         }
 
-        window.addEventListener("DOMContentLoaded", async () => {
-            const currentLoggedInUser = localStorage.getItem('zeno_current_user');
-            if (currentLoggedInUser) {
-                if (saveSessionAndRedirectToIndex(currentLoggedInUser)) return;
+        async function syncAndRedirectFromSession() {
+            const existing = localStorage.getItem('zeno_current_user') || localStorage.getItem('zeno_session_backup');
+            if (existing) {
+                try {
+                    const parsed = JSON.parse(existing);
+                    if (parsed && (parsed.id || parsed.email || parsed.username || parsed.user || parsed.name)) {
+                        if (persistUserSession(parsed)) return true;
+                    }
+                } catch {
+                    if (existing.trim() && persistUserSession(existing.trim())) return true;
+                }
             }
 
             if (supabaseClient) {
@@ -337,17 +363,33 @@
                     const { data } = await supabaseClient.auth.getSession();
                     const supaUser = data?.session?.user;
                     if (supaUser) {
-                        const sessionObj = {
+                        const userObj = {
                             id: supaUser.id,
                             email: supaUser.email || '',
                             username: supaUser.user_metadata?.username || supaUser.email || supaUser.id
                         };
-                        if (saveSessionAndRedirectToIndex(sessionObj)) return;
+                        if (persistUserSession(userObj)) return true;
                     }
+
+                    supabaseClient.auth.onAuthStateChange((_event, session) => {
+                        if (session?.user) {
+                            persistUserSession({
+                                id: session.user.id,
+                                email: session.user.email || '',
+                                username: session.user.user_metadata?.username || session.user.email || session.user.id
+                            });
+                        }
+                    });
                 } catch (e) {
                     console.log("Session check bypassed safely");
                 }
             }
+            return false;
+        }
+
+        window.addEventListener("DOMContentLoaded", async () => {
+            const redirected = await syncAndRedirectFromSession();
+            if (redirected) return;
             await loadAndProcessVideosFromCloud();
         });
 
