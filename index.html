@@ -10,18 +10,29 @@
     <!-- Supabase Library -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    <!-- التحقق الفوري من الحساب قبل تحميل الصفحة لتوجيه المستخدم تلقائياً -->
+    <!-- التحقق الفوري من الحساب قبل تحميل الصفحة لتوجيه المستخدم تلقائياً إلى index.html -->
     <script>
-        const existingUser = localStorage.getItem('zeno_current_user');
-        if (existingUser) {
-            // إذا وجد حساب مسجل مسبقاً، يمكن توجيهه للوحة أو الصفحة المطلوبة فوراً (مثلاً index.html أو أي صفحة أساسية)
-            // ملاحظة: إذا كانت هذه الصفحة هي نفسه index.html، يمكنك تخصيص الشرط ألا يحصل تكرار لا نهائي، 
-            // ولكن بناءً على طلبك (الذهاب لملف index.html لو كان مسجلاً)، تم وضع الكود التالي:
-            if (window.location.pathname.indexOf('index.html') === -1 && window.location.pathname !== '/' && window.location.pathname.length > 1) {
-                // إذا لم يكن في الرئيسية ووجد حساب، يتم نقله بسلاسة
-                // window.location.href = 'index.html';
+        (function redirectIfSessionExists() {
+            const path = window.location.pathname || '';
+            const fileName = path.split('/').pop().toLowerCase();
+            const isAlreadyIndex = fileName === 'index.html' || path === '/' || path === '';
+
+            const rawUser = localStorage.getItem('zeno_current_user');
+            let hasSavedUser = false;
+
+            if (rawUser) {
+                try {
+                    const parsed = JSON.parse(rawUser);
+                    hasSavedUser = Boolean(parsed && (parsed.username || parsed.id || parsed.email || parsed.name));
+                } catch {
+                    hasSavedUser = Boolean(rawUser.trim());
+                }
             }
-        }
+
+            if (hasSavedUser && !isAlreadyIndex) {
+                window.location.replace('index.html');
+            }
+        })();
     </script>
 
     <style>
@@ -267,6 +278,29 @@
 
         let userVector = [0, 0, 0, 0, 0];
 
+        const escapeHtml = (str = '') => String(str).replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+
+        const isSafeMediaUrl = (url = '') => /^(https?:\/\/|blob:|data:video\/)/i.test(String(url).trim());
+
+        function isCurrentPageIndex() {
+            const path = window.location.pathname || '';
+            const fileName = path.split('/').pop().toLowerCase();
+            return fileName === 'index.html' || path === '/' || path === '';
+        }
+
+        function saveSessionAndRedirectToIndex(sessionPayload) {
+            if (sessionPayload) {
+                localStorage.setItem('zeno_current_user', typeof sessionPayload === 'string' ? sessionPayload : JSON.stringify(sessionPayload));
+            }
+            if (!isCurrentPageIndex()) {
+                window.location.replace('index.html');
+                return true;
+            }
+            return false;
+        }
+
         function textToVector(text) {
             let vec = [0, 0, 0, 0, 0];
             if (!text) return vec;
@@ -293,19 +327,23 @@
         }
 
         window.addEventListener("DOMContentLoaded", async () => {
-            // التحقق النهائي من الحساب عند التحميل المباشر وتوجيه المستخدم لـ index.html إن وُجد
             const currentLoggedInUser = localStorage.getItem('zeno_current_user');
             if (currentLoggedInUser) {
-                // إذا كان مسجلاً وفيه حساب مسبق، يتم الانتقال لـ index.html فوراً (تأكد من عدم حدوث حلقة تحويل إذا كانت الصفحة الحالية هي نفسها index.html)
-                if (window.location.pathname.indexOf('index.html') === -1 && window.location.pathname.length > 1) {
-                    window.location.href = 'index.html';
-                    return;
-                }
+                if (saveSessionAndRedirectToIndex(currentLoggedInUser)) return;
             }
 
             if (supabaseClient) {
                 try {
-                    await supabaseClient.auth.getSession();
+                    const { data } = await supabaseClient.auth.getSession();
+                    const supaUser = data?.session?.user;
+                    if (supaUser) {
+                        const sessionObj = {
+                            id: supaUser.id,
+                            email: supaUser.email || '',
+                            username: supaUser.user_metadata?.username || supaUser.email || supaUser.id
+                        };
+                        if (saveSessionAndRedirectToIndex(sessionObj)) return;
+                    }
                 } catch (e) {
                     console.log("Session check bypassed safely");
                 }
@@ -367,7 +405,7 @@
                     }
                 }
 
-                let vVec = textToVector(post.title + " " + (post.author || ""));
+                let vVec = textToVector((post.title || '') + " " + (post.author || ""));
                 let similarity = calculateCosineSimilarity(userVector, vVec);
 
                 let statusText = "مرحلة الاختبار (Sandbox)";
@@ -394,25 +432,29 @@
                 if (post.is_buried) return;
                 activeCount++;
                 let idxVal = post.originalIndex !== undefined ? post.originalIndex : post.id;
+                const safeUrl = isSafeMediaUrl(post.url) ? escapeHtml(post.url) : '';
+                const safeTitle = escapeHtml(post.title || 'Untitled');
+                const safeAuthor = escapeHtml(post.author || 'User');
+                const safeId = escapeHtml(post.id);
 
                 htmlContent += `
                     <div class="video-card">
-                        <video class="video-thumb" src="${post.url}" controls preload="metadata" onclick="selectVideo(${idxVal})"></video>
+                        <video class="video-thumb" src="${safeUrl}" controls preload="metadata" onclick="selectVideo(${Number(idxVal) || 0})"></video>
                         <div class="video-info-area">
-                            <span class="video-title" onclick="selectVideo(${idxVal})">${post.title}</span>
+                            <span class="video-title" onclick="selectVideo(${Number(idxVal) || 0})">${safeTitle}</span>
                             <div class="card-meta">
-                                <span><i class="fas fa-user"></i> ${post.author}</span>
-                                <span>👁️ المشاهدات: ${post.views} | ⚠️ التجاهل: ${post.ignores}</span>
+                                <span><i class="fas fa-user"></i> ${safeAuthor}</span>
+                                <span>👁️ المشاهدات: ${Number(post.views) || 0} | ⚠️ التجاهل: ${Number(post.ignores) || 0}</span>
                                 <div class="ai-badges">
-                                    <span class="badge ${post.badgeClass}">${post.statusText}</span>
-                                    <span class="badge" style="background:#334155; color:#fff;">الدرجة: ${post.score.toFixed(2)}</span>
+                                    <span class="badge ${escapeHtml(post.badgeClass)}">${escapeHtml(post.statusText)}</span>
+                                    <span class="badge" style="background:#334155; color:#fff;">الدرجة: ${Number(post.score || 0).toFixed(2)}</span>
                                 </div>
                             </div>
                         </div>
                         <div class="ai-actions">
-                            <button class="ai-btn btn-like" onclick="interactWithCloudVideo('${post.id}', 'like', ${post.originalIndex})">👍 إعجاب</button>
-                            <button class="ai-btn btn-watch" onclick="interactWithCloudVideo('${post.id}', 'watch', ${post.originalIndex})">▶️ مشاهدة</button>
-                            <button class="ai-btn btn-skip" onclick="interactWithCloudVideo('${post.id}', 'skip', ${post.originalIndex})">⏭️ تخطي</button>
+                            <button class="ai-btn btn-like" onclick="interactWithCloudVideo('${safeId}', 'like', ${Number(post.originalIndex) || 0})">👍 إعجاب</button>
+                            <button class="ai-btn btn-watch" onclick="interactWithCloudVideo('${safeId}', 'watch', ${Number(post.originalIndex) || 0})">▶️ مشاهدة</button>
+                            <button class="ai-btn btn-skip" onclick="interactWithCloudVideo('${safeId}', 'skip', ${Number(post.originalIndex) || 0})">⏭️ تخطي</button>
                         </div>
                     </div>
                 `;
