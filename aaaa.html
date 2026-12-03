@@ -103,7 +103,6 @@
             appearance: none;
         }
 
-        /* تعديلات الاتجاه RTL و LTR */
         [dir="rtl"] .input-wrapper input, [dir="rtl"] .input-wrapper select {
             padding-right: 45px;
             padding-left: 15px;
@@ -211,7 +210,6 @@
         <div id="errorMsg" class="error-msg"></div>
         
         <form id="accountForm">
-            <!-- اختيار اللغة -->
             <div class="input-group">
                 <label id="lblLanguage">اللغة</label>
                 <div class="input-wrapper">
@@ -238,7 +236,6 @@
                 </div>
             </div>
 
-            <!-- 1. اسم المستخدم (username) -->
             <div class="input-group">
                 <label id="lblUsername">اسم المستخدم</label>
                 <div class="input-wrapper">
@@ -247,7 +244,6 @@
                 </div>
             </div>
 
-            <!-- 2. اسم الحساب (account_name) -->
             <div class="input-group">
                 <label id="lblAccountName">اسم الحساب</label>
                 <div class="input-wrapper">
@@ -256,7 +252,6 @@
                 </div>
             </div>
             
-            <!-- 3. مفتاح الدخول (access_key) -->
             <div class="input-group">
                 <label id="lblPassword">مفتاح الدخول</label>
                 <div class="input-wrapper">
@@ -267,7 +262,6 @@
 
             <button type="submit" class="signup-btn" id="btnSubmit">بدء الاستخدام</button>
 
-            <!-- رابط الانتقال لصفحة aa.html -->
             <div class="login-link-container">
                 <a href="aa.html" id="linkLogin">هل عندك حساب؟ سجل دخول هنا!</a>
             </div>
@@ -275,14 +269,11 @@
     </div>
 
     <script>
-        // إعدادات اتصال Supabase الخاصة بمشروعك
         const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
 
-        // إنشاء عميل Supabase
         const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
-        // القاموس المترجم للغات
         const translations = {
             "en-US": {
                 title: "Create New Account",
@@ -416,7 +407,6 @@
             }
         };
 
-        // تغيير اللغة والاتجاه تلقائياً
         function changeLanguage(langCode) {
             const htmlRoot = document.getElementById('htmlRoot');
             const rtlLangs = ['ar', 'fa', 'ur'];
@@ -443,7 +433,6 @@
             changeLanguage(document.getElementById('languageSelect').value);
         });
 
-        // التعامل مع تقديم النموذج والإرسال لقاعدة البيانات
         document.getElementById('accountForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             
@@ -457,27 +446,26 @@
             const t = translations[selectedLang] || translations['en-US'];
             errorDiv.style.display = 'none';
 
-            // 1. التثبت من شرط البدء بـ @
             if (!username.startsWith('@')) {
                 errorDiv.innerText = t.errAt;
                 errorDiv.style.display = 'block';
                 return;
             }
 
-            // تعطيل الزر لمنع الضغط المكرر أثناء الإرسال
             btnSubmit.disabled = true;
 
-            // 2. حفظ الحساب في LocalStorage للسرعة والاستجابة
             const currentUserData = {
                 username: username,
                 accountName: accountName,
                 password: password,
-                language: selectedLang
+                language: selectedLang,
+                loggedInAt: Date.now()
             };
-            localStorage.setItem('currentUser', JSON.stringify(currentUserData));
+            const serializedUser = JSON.stringify(currentUserData);
+            localStorage.setItem('currentUser', serializedUser);
+            localStorage.setItem('zeno_current_user', serializedUser);
+            localStorage.setItem('zeno_session_backup', serializedUser);
 
-            // 3. إرسال البيانات مباشرة للجدول accounts بالخادم وفق أسماء الأعمدة الدقيقة:
-            // (username, account_name, access_key)
             if (supabaseClient) {
                 try {
                     const { data, error } = await supabaseClient
@@ -500,8 +488,7 @@
                 }
             }
 
-            // 4. التحويل المضمون والفوري إلى ملف inndex.html
-            window.location.href = 'inndex.html';
+            window.location.href = 'index.html';
         });
     </script>
 </body>

@@ -10,41 +10,6 @@
     <!-- Supabase Library -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    <!-- التحقق الفوري من الجلسة المحفوظة قبل تحميل الصفحة لتوجيه المستخدم إلى index.html -->
-    <script>
-        (function instantSessionCheck() {
-            const path = (window.location.pathname || '').toLowerCase();
-            const cleanPath = path.split('?')[0].split('#')[0];
-            const isIndexPage = cleanPath.endsWith('/index.html') || cleanPath === 'index.html';
-
-            function readStoredUser() {
-                const keys = ['zeno_current_user', 'zeno_session_backup'];
-                for (const key of keys) {
-                    const raw = localStorage.getItem(key);
-                    if (!raw || raw === 'null' || raw === 'undefined') continue;
-                    try {
-                        const obj = JSON.parse(raw);
-                        if (obj && (obj.id || obj.email || obj.username || obj.user || obj.name)) {
-                            localStorage.setItem('zeno_current_user', JSON.stringify(obj));
-                            return obj;
-                        }
-                    } catch {
-                        if (raw.trim()) {
-                            localStorage.setItem('zeno_current_user', raw.trim());
-                            return raw.trim();
-                        }
-                    }
-                }
-                return null;
-            }
-
-            const existingUser = readStoredUser();
-            if (existingUser && !isIndexPage) {
-                window.location.replace('index.html');
-            }
-        })();
-    </script>
-
     <style>
         :root {
             --bg-color: #F4EAE1;
@@ -287,6 +252,7 @@
         }
 
         let userVector = [0, 0, 0, 0, 0];
+        let displayedVideos = [];
 
         const escapeHtml = (str = '') => String(str).replace(/[&<>"']/g, ch => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -294,30 +260,21 @@
 
         const isSafeMediaUrl = (url = '') => /^(https?:\/\/|blob:|data:video\/)/i.test(String(url).trim());
 
-        function isCurrentPageIndex() {
-            const cleanPath = (window.location.pathname || '').toLowerCase().split('?')[0].split('#')[0];
-            return cleanPath.endsWith('/index.html') || cleanPath === 'index.html';
-        }
-
-        function persistUserSession(userPayload) {
-            if (!userPayload) return false;
-            const serialized = typeof userPayload === 'string'
-                ? JSON.stringify({ username: userPayload.trim(), savedAt: Date.now() })
-                : JSON.stringify({ ...userPayload, savedAt: Date.now() });
-
-            localStorage.setItem('zeno_current_user', serialized);
-            localStorage.setItem('zeno_session_backup', serialized);
-
-            if (!isCurrentPageIndex()) {
-                window.location.replace('index.html');
-                return true;
+        function hasActiveAccount() {
+            const keys = ['currentUser', 'zeno_current_user', 'zeno_session_backup'];
+            for (const key of keys) {
+                const raw = localStorage.getItem(key);
+                if (!raw || raw === 'null' || raw === 'undefined') continue;
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && (parsed.username || parsed.accountName || parsed.email || parsed.id || parsed.name)) {
+                        return true;
+                    }
+                } catch {
+                    if (raw.trim()) return true;
+                }
             }
             return false;
-        }
-
-        function clearUserSession() {
-            localStorage.removeItem('zeno_current_user');
-            localStorage.removeItem('zeno_session_backup');
         }
 
         function textToVector(text) {
@@ -345,51 +302,21 @@
             return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
         }
 
-        async function syncAndRedirectFromSession() {
-            const existing = localStorage.getItem('zeno_current_user') || localStorage.getItem('zeno_session_backup');
-            if (existing) {
-                try {
-                    const parsed = JSON.parse(existing);
-                    if (parsed && (parsed.id || parsed.email || parsed.username || parsed.user || parsed.name)) {
-                        if (persistUserSession(parsed)) return true;
-                    }
-                } catch {
-                    if (existing.trim() && persistUserSession(existing.trim())) return true;
-                }
-            }
-
+        window.addEventListener("DOMContentLoaded", async () => {
             if (supabaseClient) {
                 try {
                     const { data } = await supabaseClient.auth.getSession();
-                    const supaUser = data?.session?.user;
-                    if (supaUser) {
-                        const userObj = {
-                            id: supaUser.id,
-                            email: supaUser.email || '',
-                            username: supaUser.user_metadata?.username || supaUser.email || supaUser.id
-                        };
-                        if (persistUserSession(userObj)) return true;
+                    if (data?.session?.user && !hasActiveAccount()) {
+                        localStorage.setItem('zeno_current_user', JSON.stringify({
+                            id: data.session.user.id,
+                            email: data.session.user.email || '',
+                            username: data.session.user.user_metadata?.username || data.session.user.email || data.session.user.id
+                        }));
                     }
-
-                    supabaseClient.auth.onAuthStateChange((_event, session) => {
-                        if (session?.user) {
-                            persistUserSession({
-                                id: session.user.id,
-                                email: session.user.email || '',
-                                username: session.user.user_metadata?.username || session.user.email || session.user.id
-                            });
-                        }
-                    });
                 } catch (e) {
                     console.log("Session check bypassed safely");
                 }
             }
-            return false;
-        }
-
-        window.addEventListener("DOMContentLoaded", async () => {
-            const redirected = await syncAndRedirectFromSession();
-            if (redirected) return;
             await loadAndProcessVideosFromCloud();
         });
 
@@ -424,6 +351,7 @@
             }
 
             if (posts.length === 0) {
+                displayedVideos = [];
                 grid.innerHTML = `
                     <div class="multi-lang-msg">
                         <span class="lang-en">No published videos available.</span>
@@ -466,6 +394,7 @@
             });
 
             scoredPosts.sort((a, b) => b.score - a.score);
+            displayedVideos = scoredPosts.filter(p => !p.is_buried);
 
             let htmlContent = '';
             let activeCount = 0;
@@ -481,9 +410,9 @@
 
                 htmlContent += `
                     <div class="video-card">
-                        <video class="video-thumb" src="${safeUrl}" controls preload="metadata" onclick="selectVideo(${Number(idxVal) || 0})"></video>
+                        <video class="video-thumb" src="${safeUrl}" controls preload="metadata" onclick="selectVideo(${Number(idxVal) || 0}, '${safeId}')"></video>
                         <div class="video-info-area">
-                            <span class="video-title" onclick="selectVideo(${Number(idxVal) || 0})">${safeTitle}</span>
+                            <span class="video-title" onclick="selectVideo(${Number(idxVal) || 0}, '${safeId}')">${safeTitle}</span>
                             <div class="card-meta">
                                 <span><i class="fas fa-user"></i> ${safeAuthor}</span>
                                 <span>👁️ المشاهدات: ${Number(post.views) || 0} | ⚠️ التجاهل: ${Number(post.ignores) || 0}</span>
@@ -565,12 +494,20 @@
             await loadAndProcessVideosFromCloud();
         }
 
-        function selectVideo(index) {
+        function selectVideo(index, videoId) {
             const globalPosts = JSON.parse(localStorage.getItem('all_published_videos')) || [];
-            if (globalPosts[index]) {
-                localStorage.setItem('selectedVideo', JSON.stringify(globalPosts[index]));
-                window.location.href = 'v.html';
+            const chosenVideo =
+                globalPosts[index] ||
+                globalPosts.find(p => String(p.id) === String(videoId)) ||
+                displayedVideos.find(p => String(p.id) === String(videoId)) ||
+                displayedVideos[index];
+
+            if (chosenVideo) {
+                localStorage.setItem('selectedVideo', JSON.stringify(chosenVideo));
             }
+
+            const targetPlayer = hasActiveAccount() ? 'v2.html' : 'v.html';
+            window.location.href = targetPlayer;
         }
     </script>
 </body>
