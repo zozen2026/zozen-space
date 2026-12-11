@@ -77,8 +77,6 @@
             resize: vertical;
             height: 80px;
         }
-
-        /* الجماهير المستهدفة */
         .audience-tags {
             display: flex;
             flex-wrap: wrap;
@@ -102,8 +100,6 @@
             border-color: rgb(255, 136, 0);
             font-weight: bold;
         }
-
-        /* خيار إيقاف التعليقات */
         .checkbox-group {
             display: flex;
             align-items: center;
@@ -120,7 +116,6 @@
             accent-color: rgb(255, 136, 0);
             cursor: pointer;
         }
-
         #publishBtn {
             background-color: rgb(255, 136, 0);
             color: #fff;
@@ -154,23 +149,19 @@
         <video id="pulledVideo" controls style="display: none;"></video>
     </div>
 
-    <!-- عنوان الفيديو -->
     <div class="form-group">
         <input type="text" id="videoTitle" placeholder="عنوان الفيديو..." oninput="validateForm()">
     </div>
 
-    <!-- وصف الفيديو -->
     <div class="form-group">
         <textarea id="videoDesc" placeholder="وصف الفيديو (اختياري)..."></textarea>
     </div>
 
-    <!-- الدولة المستهدفة -->
     <div class="form-group">
         <label class="section-label">الدولة المستهدفة:</label>
         <input type="text" id="targetCountry" placeholder="مثال: العراق، السعودية، مصر...">
     </div>
 
-    <!-- الجمهور المستهدف -->
     <div class="form-group">
         <label class="section-label">اختر الجمهور المستهدف (اختر واحدة أو أكثر):</label>
         <div class="audience-tags" id="audienceContainer">
@@ -189,7 +180,6 @@
         </div>
     </div>
 
-    <!-- إيقاف التعليقات -->
     <div class="checkbox-group">
         <input type="checkbox" id="disableComments">
         <label for="disableComments">إيقاف التعليقات على هذا الفيديو</label>
@@ -204,14 +194,46 @@
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const PUBLISHER_DB_NAME = "ZozenPublisherMediaDB_v1";
+    const PUBLISHER_STORE_NAME = "publisher_videos";
+
     let videoDataUrl = "";
     let currentUsername = "default_user";
     let selectedAudiences = [];
 
-    window.addEventListener("DOMContentLoaded", () => {
-        videoDataUrl = sessionStorage.getItem("capturedVideo");
+    function openPublisherMediaDb() {
+        return new Promise((resolve, reject) => {
+            const req = indexedDB.open(PUBLISHER_DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(PUBLISHER_STORE_NAME)) {
+                    const store = db.createObjectStore(PUBLISHER_STORE_NAME, { keyPath: "id" });
+                    store.createIndex("author", "author", { unique: false });
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
 
-        let savedUsername = localStorage.getItem('user_username');
+    async function saveVideoToPublisherAccount(record) {
+        const db = await openPublisherMediaDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(PUBLISHER_STORE_NAME, "readwrite");
+            tx.objectStore(PUBLISHER_STORE_NAME).put(record);
+            tx.oncomplete = () => resolve(record);
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    function isDirectWebUrl(val) {
+        return /^https?:\/\//i.test(String(val || "").trim());
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+        videoDataUrl = sessionStorage.getItem("capturedVideo") || "";
+
+        const savedUsername = localStorage.getItem("user_username");
         if (savedUsername) {
             currentUsername = savedUsername;
         }
@@ -239,72 +261,92 @@
     }
 
     function validateForm() {
-        const title = document.getElementById('videoTitle').value.trim();
-        const btn = document.getElementById('publishBtn');
+        const title = document.getElementById("videoTitle").value.trim();
+        const btn = document.getElementById("publishBtn");
 
         if (title.length > 0 && videoDataUrl !== "") {
-            btn.style.display = 'block';
+            btn.style.display = "block";
         } else {
-            btn.style.display = 'none';
+            btn.style.display = "none";
         }
     }
 
     async function publishVideo() {
-        const title = document.getElementById('videoTitle').value.trim();
-        const desc = document.getElementById('videoDesc').value.trim();
-        const targetCountry = document.getElementById('targetCountry').value.trim();
-        const disableComments = document.getElementById('disableComments').checked;
-        const btn = document.getElementById('publishBtn');
+        const title = document.getElementById("videoTitle").value.trim();
+        const desc = document.getElementById("videoDesc").value.trim();
+        const targetCountry = document.getElementById("targetCountry").value.trim();
+        const disableComments = document.getElementById("disableComments").checked;
+        const btn = document.getElementById("publishBtn");
 
         if (!title || !videoDataUrl) return;
 
-        btn.innerText = "جاري النشر سحابياً...";
+        btn.innerText = "جاري حفظ الفيديو والنشر...";
         btn.disabled = true;
 
-        // إعداد البيانات المراد إرسالها لـ Supabase
-        const payload = {
+        const postId = Date.now();
+        const cleanWebLink = isDirectWebUrl(videoDataUrl) ? videoDataUrl.trim() : "";
+
+        // 1. حفظ الفيديو في حساب الناشر محلياً (IndexedDB + سجل حساب الناشر)
+        try {
+            await saveVideoToPublisherAccount({
+                id: postId,
+                author: currentUsername,
+                title: title,
+                description: desc,
+                videoUrl: cleanWebLink,
+                mediaData: videoDataUrl, // يُحفظ محلياً في حساب الناشر فقط
+                target_country: targetCountry,
+                target_audience: selectedAudiences,
+                disable_comments: disableComments,
+                date: new Date().toISOString()
+            });
+        } catch (dbErr) {
+            console.warn("تعذر الحفظ في IndexedDB:", dbErr);
+        }
+
+        // حفظ فهرس محلي خاص بحساب الناشر دون تضخيم localStorage بملف الفيديو الكبير
+        const publisherKey = `publisher_videos_${currentUsername}`;
+        const publisherList = JSON.parse(localStorage.getItem(publisherKey) || "[]");
+        publisherList.unshift({
+            id: postId,
+            title: title,
+            desc: desc,
+            videoUrl: cleanWebLink,
+            hasLocalMedia: Boolean(videoDataUrl),
+            author: currentUsername,
+            target_country: targetCountry,
+            target_audience: selectedAudiences,
+            disable_comments: disableComments,
+            date: new Date().toISOString()
+        });
+        localStorage.setItem(publisherKey, JSON.stringify(publisherList));
+
+        // 2. إرسال النص أو رابط الفيديو فقط إلى السحاب (Supabase) بدون ملف الفيديو
+        const cloudPayload = {
             title: title,
             description: desc,
-            video_url: videoDataUrl,
+            video_url: cleanWebLink, // يرسل الرابط فقط إن وُجد، وإلا نص فارغ وليس ملف الفيديو
             author: currentUsername
         };
 
-        // إضافة الحقول الإضافية إذا تم تحديدها
-        if (targetCountry) payload.target_country = targetCountry;
-        if (selectedAudiences.length > 0) payload.target_audience = selectedAudiences;
-        if (disableComments) payload.disable_comments = true;
+        if (targetCountry) cloudPayload.target_country = targetCountry;
+        if (selectedAudiences.length > 0) cloudPayload.target_audience = selectedAudiences;
+        if (disableComments) cloudPayload.disable_comments = true;
 
         try {
             const { error: dbError } = await supabaseClient
-                .from('videos')
-                .insert([payload]);
+                .from("videos")
+                .insert([cloudPayload]);
 
             if (dbError) {
-                console.error("خطأ في رفع الفيديو للقاعدة:", dbError.message);
+                console.error("خطأ في رفع النص/الرابط للقاعدة:", dbError.message);
                 alert("حدث خطأ أثناء النشر: " + dbError.message);
                 btn.innerText = "نشر";
                 btn.disabled = false;
                 return;
             }
 
-            // حفظ نسخة احتياطية محلية
-            let globalPosts = JSON.parse(localStorage.getItem('all_published_videos') || '[]');
-            globalPosts.unshift({
-                id: Date.now(),
-                title: title,
-                desc: desc,
-                url: videoDataUrl,
-                author: currentUsername,
-                target_country: targetCountry,
-                target_audience: selectedAudiences,
-                disable_comments: disableComments,
-                date: new Date().toISOString()
-            });
-            localStorage.setItem('all_published_videos', JSON.stringify(globalPosts));
-
-            // التوجيه مباشرة إلى profile2.html
             window.location.href = "profile2.html";
-
         } catch (err) {
             console.error("خطأ غير متوقع:", err);
             alert("حدث خطأ غير متوقع.");
