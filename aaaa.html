@@ -286,6 +286,8 @@
                 placeholderUser: "@username",
                 placeholderAcc: "Display Name",
                 errAt: "Username must start with @ character",
+                errDuplicate: "This username is already taken. Choose another one.",
+                errCheckFailed: "Unable to verify username availability right now. Please try again.",
                 loginLink: "Already have an account? Log in here!"
             },
             "en-GB": {
@@ -299,6 +301,8 @@
                 placeholderUser: "@username",
                 placeholderAcc: "Display Name",
                 errAt: "Username must start with @ character",
+                errDuplicate: "This username is already taken. Choose another one.",
+                errCheckFailed: "Unable to verify username availability right now. Please try again.",
                 loginLink: "Already have an account? Log in here!"
             },
             ar: {
@@ -312,6 +316,8 @@
                 placeholderUser: "@اسم_المستخدم",
                 placeholderAcc: "الاسم الظاهر",
                 errAt: "يجب أن يبدأ اسم المستخدم بحرف @ إجبارياً",
+                errDuplicate: "اسم المستخدم هذا مستخدم مسبقاً، اختر اسماً آخر",
+                errCheckFailed: "تعذر التحقق من توفر اسم المستخدم حالياً، حاول مرة أخرى",
                 loginLink: "هل عندك حساب؟ سجل دخول هنا!"
             },
             ru: {
@@ -325,6 +331,8 @@
                 placeholderUser: "@имя_пользователя",
                 placeholderAcc: "Отображаемое имя",
                 errAt: "Имя пользователя должно начинаться с символа @",
+                errDuplicate: "Это имя пользователя уже занято.",
+                errCheckFailed: "Не удалось проверить имя пользователя. Повторите попытку.",
                 loginLink: "Уже есть аккаунт? Войдите здесь!"
             },
             hi: {
@@ -338,6 +346,8 @@
                 placeholderUser: "@उपयोगकर्ता",
                 placeholderAcc: "प्रदर्शित नाम",
                 errAt: "उपयोगकर्ता नाम @ से शुरू होना अनिवार्य है",
+                errDuplicate: "यह उपयोगकर्ता नाम पहले से मौजूद है।",
+                errCheckFailed: "उपयोगकर्ता नाम की जाँच नहीं हो सकी। कृपया पुनः प्रयास करें।",
                 loginLink: "क्या आपके पास पहले से खाता है? यहाँ लॉगिन करें!"
             },
             it: {
@@ -351,6 +361,8 @@
                 placeholderUser: "@nome_utente",
                 placeholderAcc: "Nome visualizzato",
                 errAt: "Il nome utente deve iniziare con @",
+                errDuplicate: "Questo nome utente è già in uso.",
+                errCheckFailed: "Impossibile verificare il nome utente. Riprova.",
                 loginLink: "Hai già un account? Accedi qui!"
             },
             es: {
@@ -364,6 +376,8 @@
                 placeholderUser: "@usuario",
                 placeholderAcc: "Nombre visible",
                 errAt: "El nombre de usuario debe comenzar con @",
+                errDuplicate: "Este nombre de usuario ya existe.",
+                errCheckFailed: "No se pudo verificar el nombre de usuario. Inténtalo de nuevo.",
                 loginLink: "¿Ya tienes una cuenta? ¡Inicia sesión aquí!"
             },
             fr: {
@@ -377,6 +391,8 @@
                 placeholderUser: "@nom_utilisateur",
                 placeholderAcc: "Nom d'affichage",
                 errAt: "Le nom d'utilisateur doit commencer par @",
+                errDuplicate: "Ce nom d'utilisateur est déjà pris.",
+                errCheckFailed: "Impossible de vérifier le nom d'utilisateur. Réessayez.",
                 loginLink: "Vous avez déjà un compte ? Connectez-vous ici !"
             },
             de: {
@@ -390,6 +406,8 @@
                 placeholderUser: "@benutzername",
                 placeholderAcc: "Anzeigename",
                 errAt: "Der Benutzername muss mit @ beginnen",
+                errDuplicate: "Dieser Benutzername ist bereits vergeben.",
+                errCheckFailed: "Benutzername konnte nicht geprüft werden. Bitte erneut versuchen.",
                 loginLink: "Haben Sie bereits ein Konto? Hier anmelden!"
             },
             tr: {
@@ -403,6 +421,8 @@
                 placeholderUser: "@kullanici_adi",
                 placeholderAcc: "Görünen Ad",
                 errAt: "Kullanıcı adı @ ile başlamalıdır",
+                errDuplicate: "Bu kullanıcı adı zaten alınmış.",
+                errCheckFailed: "Kullanıcı adı doğrulanamadı. Lütfen tekrar deneyin.",
                 loginLink: "Zaten bir hesabınız var mı? Burada giriş yapın!"
             }
         };
@@ -427,6 +447,27 @@
             
             document.getElementById('username').placeholder = t.placeholderUser;
             document.getElementById('accountName').placeholder = t.placeholderAcc;
+        }
+
+        function isUsernameTakenLocally(username) {
+            const target = username.trim().toLowerCase();
+            try {
+                const knownUsers = JSON.parse(localStorage.getItem('zeno_known_usernames') || '[]');
+                if (Array.isArray(knownUsers) && knownUsers.some(u => String(u).toLowerCase() === target)) {
+                    return true;
+                }
+            } catch {}
+            return false;
+        }
+
+        function recordLocalUsername(username) {
+            const clean = username.trim();
+            try {
+                const knownUsers = JSON.parse(localStorage.getItem('zeno_known_usernames') || '[]');
+                const set = new Set(Array.isArray(knownUsers) ? knownUsers : []);
+                set.add(clean);
+                localStorage.setItem('zeno_known_usernames', JSON.stringify(Array.from(set)));
+            } catch {}
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -454,20 +495,37 @@
 
             btnSubmit.disabled = true;
 
-            const currentUserData = {
-                username: username,
-                accountName: accountName,
-                password: password,
-                language: selectedLang,
-                loggedInAt: Date.now()
-            };
-            const serializedUser = JSON.stringify(currentUserData);
-            localStorage.setItem('currentUser', serializedUser);
-            localStorage.setItem('zeno_current_user', serializedUser);
-            localStorage.setItem('zeno_session_backup', serializedUser);
+            if (isUsernameTakenLocally(username)) {
+                errorDiv.innerText = t.errDuplicate;
+                errorDiv.style.display = 'block';
+                btnSubmit.disabled = false;
+                return;
+            }
 
             if (supabaseClient) {
                 try {
+                    const { data: existingRows, error: checkError } = await supabaseClient
+                        .from('accounts')
+                        .select('username')
+                        .ilike('username', username)
+                        .limit(1);
+
+                    if (checkError) {
+                        console.error("Supabase Check Error:", checkError.message);
+                        errorDiv.innerText = t.errCheckFailed;
+                        errorDiv.style.display = 'block';
+                        btnSubmit.disabled = false;
+                        return;
+                    }
+
+                    if (Array.isArray(existingRows) && existingRows.length > 0) {
+                        recordLocalUsername(username);
+                        errorDiv.innerText = t.errDuplicate;
+                        errorDiv.style.display = 'block';
+                        btnSubmit.disabled = false;
+                        return;
+                    }
+
                     const { data, error } = await supabaseClient
                         .from('accounts')
                         .insert([
@@ -480,15 +538,39 @@
 
                     if (error) {
                         console.error("Supabase Insert Error:", error.message);
-                    } else {
-                        console.log("Success Insert into Supabase:", data);
+                        const isUniqueViolation =
+                            error.code === '23505' ||
+                            /duplicate|unique/i.test(error.message || '');
+                        errorDiv.innerText = isUniqueViolation ? t.errDuplicate : t.errCheckFailed;
+                        errorDiv.style.display = 'block';
+                        btnSubmit.disabled = false;
+                        return;
                     }
+
+                    console.log("Success Insert into Supabase:", data);
                 } catch (err) {
                     console.error("Connection Error:", err);
+                    errorDiv.innerText = t.errCheckFailed;
+                    errorDiv.style.display = 'block';
+                    btnSubmit.disabled = false;
+                    return;
                 }
             }
 
-            window.location.href = 'index.html';
+            const currentUserData = {
+                username: username,
+                accountName: accountName,
+                password: password,
+                language: selectedLang,
+                loggedInAt: Date.now()
+            };
+            const serializedUser = JSON.stringify(currentUserData);
+            recordLocalUsername(username);
+            localStorage.setItem('currentUser', serializedUser);
+            localStorage.setItem('zeno_current_user', serializedUser);
+            localStorage.setItem('zeno_session_backup', serializedUser);
+
+            window.location.href = 'inndex.html';
         });
     </script>
 </body>
