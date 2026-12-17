@@ -1,41 +1,80 @@
 <!DOCTYPE html>
-<html lang="ar">
+<html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تسجيل الفيديو - Zozen</title>
     <style>
-        body { 
-            background: #0a0a0a; 
-            margin: 0; 
-            height: 100vh; 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            /* دفع العناصر للثلث السفلي بدون الالتصاق بالحافة */
-            justify-content: flex-end; 
-            padding-bottom: 20vh; 
-            font-family: sans-serif;
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #0a0a0a;
+            margin: 0;
+            width: 100vw;
+            height: 100dvh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: max(14vh, 72px);
+            font-family: 'Segoe UI', sans-serif;
             position: relative;
         }
 
-        /* زر الرجوع الدائري الأحمر - تم تعديله ليعود لصفحة create2.html مباشرة */
+        /* معاينة الكاميرا الحية بملء الشاشة */
+        #camera-preview {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            object-fit: cover;
+            background: #0a0a0a;
+            z-index: 1;
+            transition: transform 0.25s ease;
+        }
+
+        #camera-preview.mirrored {
+            transform: scaleX(-1);
+        }
+
+        /* طبقة تظليل خفيفة لوضوح الأزرار فوق الصورة */
+        .camera-overlay-gradient {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(
+                to bottom,
+                rgba(0, 0, 0, 0.35) 0%,
+                rgba(0, 0, 0, 0.05) 45%,
+                rgba(0, 0, 0, 0.45) 100%
+            );
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* زر الرجوع الدائري الأحمر */
         .back-nav-circle {
-            position: absolute;
-            top: 30px;
-            left: 30px;
-            width: 45px;
-            height: 45px;
+            position: fixed;
+            top: max(20px, env(safe-area-inset-top));
+            left: 20px;
+            width: 44px;
+            height: 44px;
             border-radius: 50%;
-            background: transparent;
-            border: 2px solid #e74c3c; 
+            background: rgba(10, 10, 10, 0.45);
+            backdrop-filter: blur(6px);
+            border: 2px solid #e74c3c;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            opacity: 0.7;
-            transition: 0.3s ease;
+            opacity: 0.9;
+            transition: 0.25s ease;
             text-decoration: none;
-            box-shadow: 0 0 10px rgba(231, 76, 60, 0.2);
+            box-shadow: 0 0 10px rgba(231, 76, 60, 0.25);
+            z-index: 10;
         }
         .back-nav-circle:hover {
             opacity: 1;
@@ -43,136 +82,429 @@
             box-shadow: 0 0 15px rgba(231, 76, 60, 0.5);
             transform: scale(1.05);
         }
-        .back-arrow-left { 
-            width: 10px; 
-            height: 10px; 
-            border-left: 2px solid #fff; 
-            border-bottom: 2px solid #fff; 
-            transform: rotate(45deg); 
+        .back-arrow-left {
+            width: 10px;
+            height: 10px;
+            border-left: 2px solid #fff;
+            border-bottom: 2px solid #fff;
+            transform: rotate(45deg);
             margin-left: 4px;
         }
 
-        /* العين البرمجية - احترافية وبسيطة */
-        .eye-container { position: absolute; top: 30px; right: 30px; cursor: pointer; opacity: 0.7; transition: 0.3s; }
-        .eye-container:hover { opacity: 1; }
-        .eye-shape { width: 35px; height: 20px; border: 1.5px solid #666; border-radius: 50%; position: relative; }
-        .eye-pupil { width: 8px; height: 8px; background: #999; border-radius: 50%; position: absolute; left: 12px; top: 5px; }
+        /* شريط التحكم العلوي الأيمن (العين + قلب الكاميرا) */
+        .top-right-controls {
+            position: fixed;
+            top: max(20px, env(safe-area-inset-top));
+            right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            z-index: 10;
+        }
 
-        /* حاوية الأزرار */
-        .ui-container { display: flex; gap: 30px; align-items: center; transition: opacity 0.4s; }
-        .hidden { opacity: 0; pointer-events: none; }
+        .icon-circle-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(10, 10, 10, 0.45);
+            backdrop-filter: blur(6px);
+            border: 1.5px solid rgba(255, 255, 255, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0.9;
+            transition: 0.25s ease;
+        }
+        .icon-circle-btn:hover {
+            opacity: 1;
+            border-color: #ffffff;
+            transform: scale(1.05);
+        }
+
+        /* العين البرمجية */
+        .eye-shape {
+            width: 26px;
+            height: 15px;
+            border: 1.5px solid #e5e7eb;
+            border-radius: 50%;
+            position: relative;
+        }
+        .eye-pupil {
+            width: 6px;
+            height: 6px;
+            background: #ffffff;
+            border-radius: 50%;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* أيقونة قلب الكاميرا */
+        .flip-icon {
+            width: 22px;
+            height: 22px;
+            stroke: #ffffff;
+            fill: none;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* حاوية الأزرار السفلية */
+        .ui-container {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.35s ease;
+            z-index: 10;
+        }
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
 
         /* زر التسجيل */
-        .record-btn { width: 70px; height: 70px; border-radius: 50%; background: #ffffff; cursor: pointer; transition: 0.3s; border: 4px solid #333; }
-        .recording-state { background: #ffd700; border: 4px solid #fff; box-shadow: 0 0 20px #ffd700; }
+        .record-btn {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            transition: 0.25s ease;
+            border: 4px solid rgba(30, 30, 30, 0.75);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+        }
+        .recording-state {
+            background: #ffd700;
+            border: 4px solid #ffffff;
+            box-shadow: 0 0 22px rgba(255, 215, 0, 0.85);
+            transform: scale(1.06);
+        }
 
-        /* زر الإيقاف */
-        .pause-btn { width: 50px; height: 50px; border-radius: 50%; border: 1.5px solid #555; display: none; align-items: center; justify-content: center; cursor: pointer; }
-        
-        /* الخط الاحترافي */
-        .status-line { position: absolute; bottom: 40px; width: 0; height: 1px; background: #444; transition: 0.5s; }
-        .active-line { width: 40%; background: #fff !important; }
+        /* زر الإيقاف المؤقت */
+        .pause-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(10, 10, 10, 0.5);
+            backdrop-filter: blur(6px);
+            border: 1.5px solid rgba(255, 255, 255, 0.65);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s ease;
+        }
+        .pause-btn:hover {
+            transform: scale(1.05);
+            border-color: #ffffff;
+        }
+
+        /* الخط السفلي عند إخفاء الواجهة */
+        .status-line {
+            position: fixed;
+            bottom: max(28px, env(safe-area-inset-bottom));
+            width: 0;
+            height: 2px;
+            background: #444;
+            transition: 0.4s ease;
+            z-index: 10;
+        }
+        .active-line {
+            width: 45%;
+            background: #ffffff !important;
+        }
+
+        @media (max-width: 480px) {
+            .record-btn {
+                width: 68px;
+                height: 68px;
+            }
+            .pause-btn {
+                width: 46px;
+                height: 46px;
+            }
+            .back-nav-circle,
+            .icon-circle-btn {
+                width: 40px;
+                height: 40px;
+            }
+        }
     </style>
 </head>
 <body>
 
-    <a href="create2.html" class="back-nav-circle">
+    <video id="camera-preview" autoplay playsinline muted class="mirrored"></video>
+    <div class="camera-overlay-gradient"></div>
+
+    <a href="create2.html" class="back-nav-circle" aria-label="رجوع">
         <div class="back-arrow-left"></div>
     </a>
 
-    <video id="hidden-preview" autoplay muted style="display:none;"></video>
+    <div class="top-right-controls">
+        <button type="button" class="icon-circle-btn" onclick="switchCamera()" aria-label="قلب الكاميرا" title="قلب الكاميرا">
+            <svg class="flip-icon" viewBox="0 0 24 24">
+                <path d="M20 7h-3.5l-1.5-2h-6L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"></path>
+                <path d="M9 13.5a3 3 0 0 1 5.2-2"></path>
+                <polyline points="13.5 9.5 14.5 11.8 12.2 12.3"></polyline>
+                <path d="M15 14.5a3 3 0 0 1-5.2 2"></path>
+                <polyline points="10.5 18.5 9.5 16.2 11.8 15.7"></polyline>
+            </svg>
+        </button>
 
-    <div class="eye-container" onclick="toggleView()">
-        <div class="eye-shape"><div class="eye-pupil"></div></div>
+        <div class="eye-container icon-circle-btn" onclick="toggleView()" aria-label="إخفاء أو إظهار الأزرار" title="إخفاء أو إظهار الأزرار">
+            <div class="eye-shape"><div class="eye-pupil"></div></div>
+        </div>
     </div>
 
     <div id="status-line" class="status-line"></div>
 
     <div class="ui-container" id="ui">
-        <div class="record-btn" id="rec" onclick="handleRecord()"></div>
-        <div class="pause-btn" id="pause" onclick="togglePause()">
-            <div id="pause-icon1" style="width:2px; height:20px; background:white; margin:0 2px;"></div>
-            <div id="pause-icon2" style="width:2px; height:20px; background:white; margin:0 2px;"></div>
+        <div class="record-btn" id="rec" onclick="handleRecord()" title="تسجيل / إيقاف وحفظ"></div>
+        <div class="pause-btn" id="pause" onclick="togglePause()" title="إيقاف مؤقت / استئناف">
+            <div id="pause-icon1" style="width:2.5px; height:18px; background:white; margin:0 2px;"></div>
+            <div id="pause-icon2" style="width:2.5px; height:18px; background:white; margin:0 2px;"></div>
         </div>
     </div>
 
     <script>
         let isRecording = false;
         let isHidden = false;
-        let mediaRecorder;
+        let facingMode = "user"; // "user" للأمامية و "environment" للخلفية
+        let mediaRecorder = null;
         let recordedChunks = [];
         let streamRef = null;
+        let videoStreamTrack = null;
+        let audioStreamTrack = null;
+
+        function updatePreviewMirror() {
+            const preview = document.getElementById("camera-preview");
+            if (!preview) return;
+            if (facingMode === "user") {
+                preview.classList.add("mirrored");
+            } else {
+                preview.classList.remove("mirrored");
+            }
+        }
+
+        function stopCurrentStream() {
+            if (streamRef) {
+                streamRef.getTracks().forEach(track => track.stop());
+                streamRef = null;
+            }
+        }
+
+        async function requestCameraStream(targetFacingMode) {
+            const constraintsList = [
+                {
+                    video: {
+                        facingMode: { ideal: targetFacingMode },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: true
+                },
+                {
+                    video: { facingMode: targetFacingMode },
+                    audio: true
+                },
+                {
+                    video: true,
+                    audio: false
+                }
+            ];
+
+            let lastError = null;
+            for (const constraints of constraintsList) {
+                try {
+                    return await navigator.mediaDevices.getUserMedia(constraints);
+                } catch (err) {
+                    lastError = err;
+                }
+            }
+            throw lastError || new Error("تعذر الوصول للكاميرا");
+        }
+
+        async function initCameraPreview() {
+            try {
+                updatePreviewMirror();
+                const stream = await requestCameraStream(facingMode);
+                stopCurrentStream();
+                streamRef = stream;
+
+                const preview = document.getElementById("camera-preview");
+                preview.srcObject = stream;
+                await preview.play().catch(() => {});
+            } catch (_) {
+                // يتم طلب الإذن بوضوح عند الضغط على زر التسجيل أو قلب الكاميرا
+            }
+        }
+
+        async function switchCamera() {
+            const nextFacing = facingMode === "user" ? "environment" : "user";
+            try {
+                const newStream = await requestCameraStream(nextFacing);
+                const newVideoTrack = newStream.getVideoTracks()[0] || null;
+                const newAudioTrack = newStream.getAudioTracks()[0] || null;
+
+                if (!newVideoTrack) {
+                    newStream.getTracks().forEach(t => t.stop());
+                    return;
+                }
+
+                facingMode = nextFacing;
+                updatePreviewMirror();
+
+                const preview = document.getElementById("camera-preview");
+
+                if (isRecording && mediaRecorder && mediaRecorder.state !== "inactive" && streamRef) {
+                    const oldVideoTrack = streamRef.getVideoTracks()[0];
+                    if (oldVideoTrack) {
+                        streamRef.removeTrack(oldVideoTrack);
+                        oldVideoTrack.stop();
+                    }
+                    streamRef.addTrack(newVideoTrack);
+
+                    // إيقاف أي مسارات صوتية إضافية غير مستخدمة
+                    newStream.getAudioTracks().forEach(t => t.stop());
+
+                    preview.srcObject = streamRef;
+                    await preview.play().catch(() => {});
+                } else {
+                    stopCurrentStream();
+                    streamRef = newStream;
+                    videoStreamTrack = newVideoTrack;
+                    audioStreamTrack = newAudioTrack;
+                    preview.srcObject = streamRef;
+                    await preview.play().catch(() => {});
+                }
+            } catch (_) {
+                alert("تعذر تبديل الكاميرا على هذا الجهاز أو المتصفح.");
+            }
+        }
+
+        function createRecorderFromStream(stream) {
+            const mimeTypes = [
+                "video/webm;codecs=vp9,opus",
+                "video/webm;codecs=vp8,opus",
+                "video/webm",
+                "video/mp4"
+            ];
+            let selectedMime = "";
+            if (window.MediaRecorder && typeof MediaRecorder.isTypeSupported === "function") {
+                selectedMime = mimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || "";
+            }
+
+            const recorder = selectedMime
+                ? new MediaRecorder(stream, { mimeType: selectedMime })
+                : new MediaRecorder(stream);
+
+            recordedChunks = [];
+            recorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) {
+                    recordedChunks.push(e.data);
+                }
+            };
+
+            recorder.onstop = () => {
+                const outputType = recorder.mimeType || "video/webm";
+                const blob = new Blob(recordedChunks, { type: outputType });
+                const reader = new FileReader();
+
+                reader.onloadend = () => {
+                    try {
+                        sessionStorage.setItem("capturedVideo", reader.result);
+                    } catch (_) {}
+                    stopCurrentStream();
+                    window.location.href = "vvv.html";
+                };
+                reader.readAsDataURL(blob);
+            };
+
+            return recorder;
+        }
 
         async function handleRecord() {
             if (!isRecording) {
                 try {
-                    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-                    streamRef = stream;
-                    document.getElementById('hidden-preview').srcObject = stream;
+                    updatePreviewMirror();
+                    const hasActiveVideo = streamRef && streamRef.getVideoTracks().some(t => t.readyState === "live");
+                    if (!hasActiveVideo) {
+                        const stream = await requestCameraStream(facingMode);
+                        stopCurrentStream();
+                        streamRef = stream;
+                        const preview = document.getElementById("camera-preview");
+                        preview.srcObject = streamRef;
+                        await preview.play().catch(() => {});
+                    }
 
-                    document.getElementById('rec').classList.add('recording-state');
-                    document.getElementById('pause').style.display = 'flex';
+                    mediaRecorder = createRecorderFromStream(streamRef);
+                    mediaRecorder.start(250);
+
+                    document.getElementById("rec").classList.add("recording-state");
+                    document.getElementById("pause").style.display = "flex";
                     isRecording = true;
-
-                    mediaRecorder = new MediaRecorder(stream);
-                    recordedChunks = [];
-
-                    mediaRecorder.ondataavailable = (e) => {
-                        if (e.data.size > 0) recordedChunks.push(e.data);
-                    };
-
-                    mediaRecorder.onstop = () => {
-                        const blob = new Blob(recordedChunks, { type: 'video/webm' });
-                        const reader = new FileReader();
-                        
-                        reader.onloadend = () => {
-                            sessionStorage.setItem("capturedVideo", reader.result);
-                            if (streamRef) {
-                                streamRef.getTracks().forEach(track => track.stop());
-                            }
-                            window.location.href = 'vvv.html';
-                        };
-                        reader.readAsDataURL(blob);
-                    };
-
-                    mediaRecorder.start();
-
-                } catch (err) { 
-                    alert("يجب السماح بالأذونات للبدء."); 
+                } catch (_) {
+                    alert("يجب السماح بالأذونات للبدء.");
                 }
             } else {
+                isRecording = false;
+                document.getElementById("rec").classList.remove("recording-state");
+                document.getElementById("pause").style.display = "none";
                 if (mediaRecorder && mediaRecorder.state !== "inactive") {
                     mediaRecorder.stop();
+                } else {
+                    stopCurrentStream();
+                    window.location.href = "vvv.html";
                 }
             }
         }
 
         function toggleView() {
             isHidden = !isHidden;
-            document.getElementById('ui').classList.toggle('hidden', isHidden);
-            document.getElementById('status-line').classList.toggle('active-line', isHidden);
+            document.getElementById("ui").classList.toggle("hidden", isHidden);
+            document.getElementById("status-line").classList.toggle("active-line", isHidden);
         }
 
         function togglePause() {
-            const i1 = document.getElementById('pause-icon1');
-            const i2 = document.getElementById('pause-icon2');
-            
-            if (i1.style.display !== 'none' && i1.style.borderLeft === "") {
-                i1.style.width = '0'; i1.style.height = '0'; i1.style.borderLeft = '15px solid white'; i1.style.borderTop = '10px solid transparent'; i1.style.borderBottom = '10px solid transparent'; i1.style.background = 'transparent';
-                i2.style.display = 'none';
-                
+            const i1 = document.getElementById("pause-icon1");
+            const i2 = document.getElementById("pause-icon2");
+
+            if (i1.style.display !== "none" && i1.style.borderLeft === "") {
+                i1.style.width = "0";
+                i1.style.height = "0";
+                i1.style.borderLeft = "15px solid white";
+                i1.style.borderTop = "10px solid transparent";
+                i1.style.borderBottom = "10px solid transparent";
+                i1.style.background = "transparent";
+                i2.style.display = "none";
+
                 if (mediaRecorder && mediaRecorder.state === "recording") {
                     mediaRecorder.pause();
                 }
             } else {
-                i1.style.width = '2px'; i1.style.height = '20px'; i1.style.border = 'none'; i1.style.background = 'white';
-                i2.style.display = 'block';
-                
+                i1.style.width = "2.5px";
+                i1.style.height = "18px";
+                i1.style.border = "none";
+                i1.style.background = "white";
+                i2.style.display = "block";
+
                 if (mediaRecorder && mediaRecorder.state === "paused") {
                     mediaRecorder.resume();
                 }
             }
         }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            initCameraPreview();
+        });
+
+        window.addEventListener("beforeunload", () => {
+            stopCurrentStream();
+        });
     </script>
 </body>
 </html>
