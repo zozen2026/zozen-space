@@ -140,10 +140,10 @@
             display: inline-block;
         }
 
-        .profile-phone {
+        .profile-phone, .profile-email {
             font-size: 14px;
             color: #666;
-            margin-bottom: 15px;
+            margin-bottom: 10px;
         }
 
         /* Tabs Navigation */
@@ -221,8 +221,17 @@
             font-size: 16px;
             font-weight: bold;
             color: #333;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
             word-break: break-word;
+        }
+
+        .video-owner-tag {
+            font-size: 12px;
+            color: var(--primary-color);
+            font-weight: 600;
+            margin-bottom: 8px;
+            direction: ltr;
+            text-align: right;
         }
 
         .video-stats {
@@ -372,7 +381,7 @@
 
     <!-- Sidebar -->
     <div class="sidebar">
-        <a href="inndex.html"><i class="fas fa-house"></i></a>
+        <a href="index.html"><i class="fas fa-house"></i></a>
         <a href="profile2.html" class="active"><i class="fas fa-circle-user"></i></a>
         <a href="bell2.html"><i class="fas fa-bell"></i></a>
         <a href="create2.html"><i class="fas fa-external-link-alt"></i></a>
@@ -407,6 +416,9 @@
             <!-- اسم الحساب (المعرف) -->
             <div class="profile-handle" id="displayAccountName">@جاري_التحميل</div>
             
+            <!-- البريد الإلكتروني (إن وجد) -->
+            <div class="profile-email" id="displayEmail"></div>
+            
             <!-- رقم الهاتف -->
             <div class="profile-phone" id="displayPhone">رقم الهاتف: غير محدد</div>
         </div>
@@ -431,6 +443,11 @@
                 
                 <form id="profileForm" onsubmit="handleProfileUpdate(event)">
                     <div class="form-group">
+                        <label for="inputFullName">الاسم الظاهر</label>
+                        <input type="text" id="inputFullName" placeholder="أدخل الاسم الظاهر">
+                    </div>
+
+                    <div class="form-group">
                         <label for="inputUsername">اسم الحساب (Username)</label>
                         <input type="text" id="inputUsername" placeholder="أدخل اسم الحساب الجديد">
                     </div>
@@ -442,7 +459,7 @@
 
                     <div class="form-group">
                         <label for="inputPassword">كلمة المرور الجديدة (اختياري)</label>
-                        <input type="password" id="inputPassword" placeholder="أتركها فارغة إذا لا تريد التغيير">
+                        <input type="password" id="inputPassword" autocomplete="new-password" placeholder="أتركها فارغة إذا لا تريد التغيير">
                     </div>
 
                     <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 12px;">
@@ -472,17 +489,154 @@
 
     <!-- Script Supabase and Logic -->
     <script>
-        // 1. إعداد Supabase (استبدل بالبيانات الخاصة بك)
-        const SUPABASE_URL = "https://your-supabase-url.supabase.co"; 
-        const SUPABASE_KEY = "your-anon-key";
-        
-        const supabaseClient = (window.supabase && SUPABASE_URL !== "https://your-supabase-url.supabase.co") 
-            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) 
+        const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
+        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
+        const ACCOUNT_STORAGE_KEYS = ['zeno_current_user', 'currentUser', 'zeno_session_backup'];
+        const HOME_SESSION_KEY = 'zozen_home_session';
+        const PUBLISHED_VIDEOS_KEY = 'all_published_videos';
+        const VISUAL_VAULT_DB = 'ZozenVideoVault_v1';
+        const VISUAL_VAULT_STORE = 'visual_media';
+
+        const supabaseClient = (window.supabase && SUPABASE_URL && SUPABASE_KEY)
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
             : null;
 
         let currentUser = null;
+        let activeAccountData = null;
         let generatedOtpCode = null;
         let pendingUpdateData = null;
+
+        function sanitizeAccountWithoutPassword(rawObj = {}) {
+            if (!rawObj || typeof rawObj !== 'object') return null;
+            const {
+                password,
+                pass,
+                user_password,
+                hashedPassword,
+                ...safeFields
+            } = rawObj;
+            return safeFields;
+        }
+
+        function getStoredAccountFromBrowser() {
+            for (const key of ACCOUNT_STORAGE_KEYS) {
+                const raw = localStorage.getItem(key);
+                if (!raw || raw === 'null' || raw === 'undefined') continue;
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        const clean = sanitizeAccountWithoutPassword(parsed);
+                        if (clean && (clean.username || clean.accountName || clean.account_name || clean.email || clean.id || clean.name || clean.full_name)) {
+                            return { ...clean, _sourceKey: key };
+                        }
+                    }
+                } catch {
+                    if (raw.trim()) {
+                        return { username: raw.trim(), _sourceKey: key };
+                    }
+                }
+            }
+
+            try {
+                const homeRaw = localStorage.getItem(HOME_SESSION_KEY);
+                if (homeRaw) {
+                    const homeParsed = JSON.parse(homeRaw);
+                    if (homeParsed && homeParsed.authUserId) {
+                        return { id: homeParsed.authUserId, _sourceKey: 'zeno_current_user' };
+                    }
+                }
+            } catch (e) {
+                console.log("Failed reading home session fallback");
+            }
+
+            return null;
+        }
+
+        function saveAccountToBrowser(accountObj, preferredKey = 'zeno_current_user') {
+            const clean = sanitizeAccountWithoutPassword(accountObj);
+            if (!clean) return;
+            const { _sourceKey, ...payload } = clean;
+            const targetKey = preferredKey || _sourceKey || 'zeno_current_user';
+
+            try {
+                localStorage.setItem(targetKey, JSON.stringify(payload));
+                ACCOUNT_STORAGE_KEYS.forEach(k => {
+                    if (localStorage.getItem(k) !== null) {
+                        localStorage.setItem(k, JSON.stringify(payload));
+                    }
+                });
+            } catch (e) {
+                console.log("Failed saving account to localStorage");
+            }
+        }
+
+        function openVisualVaultDb() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    resolve(null);
+                    return;
+                }
+                const req = indexedDB.open(VISUAL_VAULT_DB, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(VISUAL_VAULT_STORE)) {
+                        db.createObjectStore(VISUAL_VAULT_STORE, { keyPath: "mediaRef" });
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function getVisualMediaFromVault(mediaRef) {
+            if (!mediaRef) return "";
+            try {
+                const db = await openVisualVaultDb();
+                if (!db) return "";
+                return await new Promise((resolve) => {
+                    const tx = db.transaction(VISUAL_VAULT_STORE, "readonly");
+                    const req = tx.objectStore(VISUAL_VAULT_STORE).get(mediaRef);
+                    req.onsuccess = () => resolve(req.result?.mediaData || "");
+                    req.onerror = () => resolve("");
+                });
+            } catch (_) {
+                return "";
+            }
+        }
+
+        async function deleteVisualMediaFromVault(mediaRef) {
+            if (!mediaRef) return;
+            try {
+                const db = await openVisualVaultDb();
+                if (!db) return;
+                await new Promise((resolve) => {
+                    const tx = db.transaction(VISUAL_VAULT_STORE, "readwrite");
+                    tx.objectStore(VISUAL_VAULT_STORE).delete(mediaRef);
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = () => resolve(false);
+                });
+            } catch (_) {}
+        }
+
+        function belongsToCurrentAccount(video) {
+            const targetUserId = currentUser?.id || activeAccountData?.id || "";
+            const targetHandle = String(activeAccountData?.username || "").replace(/^@/, "").trim().toLowerCase();
+            const targetEmail = String(activeAccountData?.email || currentUser?.email || "").trim().toLowerCase();
+
+            if (targetUserId && video.user_id && String(video.user_id) === String(targetUserId)) return true;
+            if (targetUserId && video.owner_id && String(video.owner_id) === String(targetUserId)) return true;
+
+            const candidateHandles = [
+                video.owner_username,
+                video.author,
+                video.username
+            ].map(v => String(v || "").replace(/^@/, "").trim().toLowerCase()).filter(Boolean);
+
+            if (targetHandle && candidateHandles.includes(targetHandle)) return true;
+            if (targetEmail && video.owner_email && String(video.owner_email).trim().toLowerCase() === targetEmail) return true;
+
+            return false;
+        }
 
         function switchTab(tabId, evt) {
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
@@ -499,22 +653,25 @@
             await fetchUserVideos();
         });
 
-        // 2. تحميل بيانات المستخدم من Supabase (مصححة لعدم إظهار أسماء وهمية قديمة)
         async function loadUserData() {
-            let username = 'مستخدم جديد';
-            let accountName = 'user';
-            let phone = 'غير محدد';
+            const storedAccount = getStoredAccountFromBrowser();
+
+            let fullName = storedAccount?.full_name || storedAccount?.name || storedAccount?.username || storedAccount?.accountName || storedAccount?.email || 'مستخدم جديد';
+            let accountName = storedAccount?.username || storedAccount?.accountName || storedAccount?.account_name || (storedAccount?.email ? storedAccount.email.split('@')[0] : 'user');
+            let phone = storedAccount?.phone || 'غير محدد';
+            let email = storedAccount?.email || '';
+            let userId = storedAccount?.id || null;
 
             if (supabaseClient) {
                 try {
                     const { data: { session } } = await supabaseClient.auth.getSession();
-                    
                     if (session && session.user) {
                         currentUser = session.user;
-
-                        username = currentUser.user_metadata?.full_name || currentUser.user_metadata?.username || currentUser.email || 'مستخدم Orange';
-                        accountName = currentUser.user_metadata?.username || currentUser.user_metadata?.account_name || (currentUser.email ? currentUser.email.split('@')[0] : 'user');
-                        phone = currentUser.phone || currentUser.user_metadata?.phone || 'غير محدد';
+                        userId = userId || currentUser.id;
+                        fullName = currentUser.user_metadata?.full_name || fullName;
+                        accountName = currentUser.user_metadata?.username || currentUser.user_metadata?.account_name || accountName;
+                        phone = currentUser.phone || currentUser.user_metadata?.phone || phone;
+                        email = currentUser.email || email;
 
                         const { data: profile } = await supabaseClient
                             .from('profiles')
@@ -523,125 +680,224 @@
                             .maybeSingle();
 
                         if (profile) {
-                            if (profile.full_name) username = profile.full_name;
+                            if (profile.full_name) fullName = profile.full_name;
                             if (profile.username) accountName = profile.username;
                             if (profile.phone) phone = profile.phone;
                         }
-                    } else {
-                        currentUser = null;
-                        document.getElementById('displayUsername').textContent = "يرجى تسجيل الدخول";
-                        document.getElementById('displayAccountName').textContent = "@guest";
-                        document.getElementById('displayPhone').textContent = "رقم الهاتف: غير محدد";
-                        document.getElementById('inputUsername').value = "";
-                        document.getElementById('inputPhone').value = "";
-                        return;
                     }
                 } catch (err) {
                     console.error("خطأ عند جلب البيانات من Supabase:", err);
                 }
             }
 
-            document.getElementById('displayUsername').textContent = username;
-            document.getElementById('displayAccountName').textContent = accountName.startsWith('@') ? accountName : '@' + accountName;
-            document.getElementById('displayPhone').textContent = 'رقم الهاتف: ' + phone;
-
-            document.getElementById('inputUsername').value = accountName.replace('@', '');
-            document.getElementById('inputPhone').value = phone !== 'غير محدد' ? phone : '';
-        }
-
-        // 3. جلب فيديوهات المستخدم من Supabase
-        async function fetchUserVideos() {
-            const container = document.getElementById('videosGrid');
-            
-            if (!currentUser || !supabaseClient) {
-                container.innerHTML = '<div class="no-videos">يرجى تسجيل الدخول لعرض فيديوهاتك.</div>';
+            if (!storedAccount && !currentUser) {
+                activeAccountData = null;
+                document.getElementById('displayUsername').textContent = "يرجى تسجيل الدخول";
+                document.getElementById('displayAccountName').textContent = "@guest";
+                document.getElementById('displayEmail').textContent = "";
+                document.getElementById('displayPhone').textContent = "رقم الهاتف: غير محدد";
+                document.getElementById('inputFullName').value = "";
+                document.getElementById('inputUsername').value = "";
+                document.getElementById('inputPhone').value = "";
+                document.getElementById('inputPassword').value = "";
                 return;
             }
 
+            activeAccountData = sanitizeAccountWithoutPassword({
+                ...(storedAccount || {}),
+                id: userId,
+                full_name: fullName,
+                username: String(accountName).replace(/^@/, ''),
+                phone: phone !== 'غير محدد' ? phone : '',
+                email: email
+            });
+
+            saveAccountToBrowser(activeAccountData, storedAccount?._sourceKey || 'zeno_current_user');
+
+            const cleanHandle = String(accountName).replace(/^@/, '') || 'user';
+            document.getElementById('displayUsername').textContent = fullName;
+            document.getElementById('displayAccountName').textContent = '@' + cleanHandle;
+            document.getElementById('displayEmail').textContent = email ? `البريد الإلكتروني: ${email}` : '';
+            document.getElementById('displayPhone').textContent = 'رقم الهاتف: ' + (phone || 'غير محدد');
+
+            document.getElementById('inputFullName').value = fullName !== 'مستخدم جديد' ? fullName : '';
+            document.getElementById('inputUsername').value = cleanHandle;
+            document.getElementById('inputPhone').value = phone && phone !== 'غير محدد' ? phone : '';
+            document.getElementById('inputPassword').value = "";
+        }
+
+        // جلب وعرض الفيديوهات المرتبطة بالحساب الفلاني فقط (مع الفيديو المرئي من IndexedDB والنصوص من السحابة/المنشورات)
+        async function fetchUserVideos() {
+            const container = document.getElementById('videosGrid');
+
+            if (!activeAccountData && !currentUser) {
+                container.innerHTML = '<div class="no-videos">لا يوجد حساب نشط لعرض فيديوهاته.</div>';
+                return;
+            }
+
+            let mergedVideos = [];
+
+            // 1. سحب الفيديوهات المنشورة المرتبطة بالحساب من قائمة المنشورات
             try {
-                const { data: videos, error } = await supabaseClient
-                    .from('videos')
-                    .select('*')
-                    .eq('user_id', currentUser.id)
-                    .order('created_at', { ascending: false });
-
-                if (error || !videos || videos.length === 0) {
-                    container.innerHTML = '<div class="no-videos">لم تقم بنشر أي فيديو بعد.</div>';
-                    return;
+                const localPublished = JSON.parse(localStorage.getItem(PUBLISHED_VIDEOS_KEY) || '[]');
+                if (Array.isArray(localPublished)) {
+                    mergedVideos = localPublished.filter(belongsToCurrentAccount);
                 }
+            } catch (_) {}
 
-                container.innerHTML = '';
-                videos.forEach(video => {
-                    const viewsCount = video.views || 0;
-                    const videoUrl = video.video_url;
+            // 2. سحب النصوص المرتبطة بالحساب من Supabase إن وجدت ودمجها دون تكرار
+            if (supabaseClient) {
+                try {
+                    const { data: cloudVideos, error } = await supabaseClient
+                        .from('videos')
+                        .select('*');
 
-                    const card = document.createElement('div');
-                    card.className = 'video-card';
-                    card.innerHTML = `
-                        <video class="video-preview" src="${videoUrl}" controls></video>
-                        <div class="video-info">
-                            <div class="video-title" id="title-${video.id}">${escapeHtml(video.title || 'فيديو بدون عنوان')}</div>
-                            <div class="video-stats">
-                                <span><i class="fas fa-eye"></i> ${viewsCount} مشاهدة</span>
-                            </div>
-                            <div class="video-actions">
-                                <button class="btn btn-secondary" onclick="copyVideoUrl('${videoUrl}')">
-                                    <i class="fas fa-link"></i> نسخ الرابط
-                                </button>
-                                <button class="btn btn-primary" onclick="editVideoTitle('${video.id}', '${escapeHtml(video.title || '')}')">
-                                    <i class="fas fa-pen"></i> تعديل
-                                </button>
-                                <button class="btn btn-danger" onclick="deleteVideo('${video.id}')">
-                                    <i class="fas fa-trash"></i> حذف
-                                </button>
-                            </div>
+                    if (!error && Array.isArray(cloudVideos) && cloudVideos.length > 0) {
+                        const ownedCloud = cloudVideos.filter(belongsToCurrentAccount);
+                        ownedCloud.forEach(cv => {
+                            const existingIdx = mergedVideos.findIndex(mv =>
+                                (cv.id && mv.id && String(cv.id) === String(mv.id)) ||
+                                (cv.media_ref && mv.mediaRef && String(cv.media_ref) === String(mv.mediaRef))
+                            );
+                            if (existingIdx >= 0) {
+                                mergedVideos[existingIdx] = {
+                                    ...mergedVideos[existingIdx],
+                                    title: cv.title || mergedVideos[existingIdx].title,
+                                    description: cv.description || mergedVideos[existingIdx].description,
+                                    mediaRef: cv.media_ref || mergedVideos[existingIdx].mediaRef,
+                                    owner_username: cv.owner_username || cv.author || mergedVideos[existingIdx].owner_username
+                                };
+                            } else {
+                                mergedVideos.push({
+                                    ...cv,
+                                    mediaRef: cv.media_ref || cv.mediaRef || '',
+                                    owner_username: cv.owner_username || cv.author || activeAccountData?.username || ''
+                                });
+                            }
+                        });
+                    }
+                } catch (_) {}
+            }
+
+            if (mergedVideos.length === 0) {
+                container.innerHTML = '<div class="no-videos">لم تقم بنشر أي فيديو بهذا الحساب بعد.</div>';
+                return;
+            }
+
+            container.innerHTML = '';
+
+            for (const video of mergedVideos) {
+                const viewsCount = video.views || 0;
+                const mediaRef = video.mediaRef || video.media_ref || '';
+                const vaultMediaUrl = mediaRef ? await getVisualMediaFromVault(mediaRef) : '';
+                const videoSrc = vaultMediaUrl || video.video_url || video.url || '';
+                const ownerHandle = video.owner_username || video.author || activeAccountData?.username || 'user';
+                const safeId = escapeHtml(video.id ?? mediaRef);
+                const safeTitle = escapeHtml(video.title || 'فيديو بدون عنوان');
+                const safeOwner = escapeHtml(String(ownerHandle).replace(/^@/, ''));
+
+                const card = document.createElement('div');
+                card.className = 'video-card';
+                card.dataset.videoId = String(video.id ?? '');
+                card.dataset.mediaRef = String(mediaRef);
+
+                card.innerHTML = `
+                    ${videoSrc
+                        ? `<video class="video-preview" src="${escapeHtml(videoSrc)}" controls preload="metadata"></video>`
+                        : `<div class="video-preview" style="display:flex;align-items:center;justify-content:center;color:#aaa;font-size:12px;">الفيديو المرئي في التخزين الخارجي</div>`
+                    }
+                    <div class="video-info">
+                        <div class="video-owner-tag"><i class="fas fa-user-check"></i> @${safeOwner}</div>
+                        <div class="video-title" id="title-${safeId}">${safeTitle}</div>
+                        <div class="video-stats">
+                            <span><i class="fas fa-eye"></i> ${Number(viewsCount) || 0} مشاهدة</span>
                         </div>
-                    `;
-                    container.appendChild(card);
-                });
-            } catch (e) {
-                container.innerHTML = '<div class="no-videos">لم تقم بنشر أي فيديو بعد.</div>';
+                        <div class="video-actions">
+                            <button class="btn btn-secondary" onclick="copyVideoReference('${escapeHtml(mediaRef || videoSrc || safeTitle)}')">
+                                <i class="fas fa-link"></i> نسخ المعرف
+                            </button>
+                            <button class="btn btn-primary" onclick="editVideoTitle('${safeId}', '${escapeHtml(video.title || '')}', '${escapeHtml(mediaRef)}')">
+                                <i class="fas fa-pen"></i> تعديل
+                            </button>
+                            <button class="btn btn-danger" onclick="deleteVideo('${safeId}', '${escapeHtml(mediaRef)}')">
+                                <i class="fas fa-trash"></i> حذف
+                            </button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
             }
         }
 
-        function copyVideoUrl(url) {
-            navigator.clipboard.writeText(url).then(() => {
-                alert("تم نسخ رابط الفيديو بنجاح!");
+        function copyVideoReference(refValue) {
+            if (!refValue) return;
+            navigator.clipboard.writeText(refValue).then(() => {
+                alert("تم نسخ مرجع الفيديو بنجاح!");
             });
         }
 
-        async function editVideoTitle(videoId, oldTitle) {
+        async function editVideoTitle(videoId, oldTitle, mediaRef) {
             const newTitle = prompt("أدخل العنوان الجديد للفيديو:", oldTitle);
-            if (newTitle && newTitle.trim() !== "" && newTitle !== oldTitle) {
-                if (supabaseClient && currentUser) {
+            if (!newTitle || newTitle.trim() === "" || newTitle.trim() === oldTitle) return;
+
+            const trimmed = newTitle.trim();
+
+            try {
+                const publishedList = JSON.parse(localStorage.getItem(PUBLISHED_VIDEOS_KEY) || '[]');
+                const updatedList = publishedList.map(item => {
+                    const match = (videoId && String(item.id) === String(videoId)) || (mediaRef && item.mediaRef === mediaRef);
+                    return match ? { ...item, title: trimmed } : item;
+                });
+                localStorage.setItem(PUBLISHED_VIDEOS_KEY, JSON.stringify(updatedList));
+            } catch (_) {}
+
+            if (supabaseClient && videoId) {
+                try {
                     await supabaseClient
                         .from('videos')
-                        .update({ title: newTitle.trim() })
-                        .eq('id', videoId)
-                        .eq('user_id', currentUser.id);
-                }
-                alert("تم تعديل العنوان بنجاح!");
-                document.getElementById(`title-${videoId}`).textContent = newTitle.trim();
+                        .update({ title: trimmed })
+                        .eq('id', videoId);
+                } catch (_) {}
             }
+
+            const titleEl = document.getElementById(`title-${videoId}`);
+            if (titleEl) titleEl.textContent = trimmed;
+            alert("تم تعديل العنوان بنجاح!");
         }
 
-        async function deleteVideo(videoId) {
-            if (confirm("هل أنت متأكد من رغبتك في حذف هذا الفيديو؟")) {
-                if (supabaseClient && currentUser) {
+        async function deleteVideo(videoId, mediaRef) {
+            if (!confirm("هل أنت متأكد من رغبتك في حذف هذا الفيديو؟")) return;
+
+            try {
+                const publishedList = JSON.parse(localStorage.getItem(PUBLISHED_VIDEOS_KEY) || '[]');
+                const filteredList = publishedList.filter(item => {
+                    const match = (videoId && String(item.id) === String(videoId)) || (mediaRef && item.mediaRef === mediaRef);
+                    return !match;
+                });
+                localStorage.setItem(PUBLISHED_VIDEOS_KEY, JSON.stringify(filteredList));
+            } catch (_) {}
+
+            if (mediaRef) {
+                await deleteVisualMediaFromVault(mediaRef);
+            }
+
+            if (supabaseClient && videoId) {
+                try {
                     await supabaseClient
                         .from('videos')
                         .delete()
-                        .eq('id', videoId)
-                        .eq('user_id', currentUser.id);
-                }
-                alert("تم حذف الفيديو بنجاح!");
-                fetchUserVideos();
+                        .eq('id', videoId);
+                } catch (_) {}
             }
+
+            alert("تم حذف الفيديو بنجاح!");
+            await fetchUserVideos();
         }
 
         async function handleProfileUpdate(event) {
             event.preventDefault();
 
+            const newFullName = document.getElementById('inputFullName').value.trim();
             const newUsername = document.getElementById('inputUsername').value.trim();
             const newPhone = document.getElementById('inputPhone').value.trim();
             const newPassword = document.getElementById('inputPassword').value;
@@ -654,6 +910,7 @@
             generatedOtpCode = Math.floor(100000 + Math.random() * 900000).toString();
 
             pendingUpdateData = {
+                full_name: newFullName || newUsername,
                 username: newUsername,
                 phone: newPhone,
                 password: newPassword
@@ -673,9 +930,25 @@
             }
 
             try {
+                const updatedAccount = sanitizeAccountWithoutPassword({
+                    ...(activeAccountData || {}),
+                    full_name: pendingUpdateData.full_name,
+                    name: pendingUpdateData.full_name,
+                    username: pendingUpdateData.username,
+                    accountName: pendingUpdateData.username,
+                    phone: pendingUpdateData.phone
+                });
+
+                saveAccountToBrowser(updatedAccount);
+                activeAccountData = updatedAccount;
+
                 if (currentUser && supabaseClient) {
                     const updatePayload = {
-                        data: { username: pendingUpdateData.username, phone: pendingUpdateData.phone }
+                        data: {
+                            full_name: pendingUpdateData.full_name,
+                            username: pendingUpdateData.username,
+                            phone: pendingUpdateData.phone
+                        }
                     };
 
                     if (pendingUpdateData.password) {
@@ -686,13 +959,20 @@
 
                     await supabaseClient
                         .from('profiles')
-                        .upsert({ id: currentUser.id, username: pendingUpdateData.username, phone: pendingUpdateData.phone });
+                        .upsert({
+                            id: currentUser.id,
+                            full_name: pendingUpdateData.full_name,
+                            username: pendingUpdateData.username,
+                            phone: pendingUpdateData.phone
+                        });
                 }
 
-                alert("تم تحديث بيانات الحساب وحفظها في Supabase بنجاح!");
+                document.getElementById('inputPassword').value = "";
+                alert("تم تحديث بيانات الحساب بنجاح!");
                 
                 closeOtpModal();
-                loadUserData();
+                await loadUserData();
+                await fetchUserVideos();
 
             } catch (err) {
                 alert("حدث خطأ أثناء التحديث: " + err.message);

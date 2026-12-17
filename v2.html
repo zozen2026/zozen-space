@@ -85,7 +85,7 @@
 <body>
 
     <div class="sidebar">
-        <a href="inndex.html"><i class="fas fa-house"></i></a>
+        <a href="index.html"><i class="fas fa-house"></i></a>
         <a href="profile2.html"><i class="fas fa-circle-user"></i></a>
         <a href="bell2.html"><i class="fas fa-bell"></i></a>
         <a href="create2.html"><i class="fas fa-external-link-alt"></i></a>
@@ -108,12 +108,12 @@
         <div class="main-player-area">
             
             <div class="video-box">
-                <video id="mainVideoPlayer" class="main-video" controls autoplay src="" ontimeupdate="checkViewProgress()" onended="checkViewProgress(true)"></video>
+                <video id="mainVideoPlayer" class="main-video" controls autoplay playsinline src="" ontimeupdate="checkViewProgress()" onended="checkViewProgress(true)"></video>
                 
                 <div class="video-details">
                     <div class="details-header">
                         <div class="title-and-views">
-                            <div id="mainVideoTitle" class="video-title">تحميل العنوان...</div>
+                            <div id="mainVideoTitle" class="video-title">مقطع Zozen</div>
                             <div class="views-count-text">الـمشاهدات: <span id="mainVideoViews">0</span></div>
                         </div>
                         <div id="likeButton" class="like-btn" onclick="toggleLike()">
@@ -126,8 +126,8 @@
                         <div id="accountLinkContainer" class="account-link">
                             <img id="mainAccountImg" class="account-img" src="" alt="صورة الحساب">
                             <div class="account-text">
-                                <span id="mainUserName" class="user-name">اسم المستخدم</span>
-                                <span id="mainAccountName" class="account-name">اسم الحساب</span>
+                                <span id="mainUserName" class="user-name">مستخدم</span>
+                                <span id="mainAccountName" class="account-name">@user</span>
                             </div>
                         </div>
                     </div>
@@ -153,13 +153,97 @@
     </div>
 
     <script>
+    const VISUAL_VAULT_DB = "ZozenVideoVault_v1";
+    const VISUAL_VAULT_STORE = "visual_media";
+    const FALLBACK_SAMPLE_VIDEO = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4";
+
     let currentVideo = null;
     let viewCountedForCurrentSession = false;
     window.suggestedVideosList = [];
 
     function generateDocId(url) {
-        if (!url) return 'default_id';
-        return encodeURIComponent(url).replace(/[^a-zA-Z0-9]/g, '_').substring(0, 100);
+        const key = String(url || currentVideo?.id || currentVideo?.title || 'default_video');
+        return encodeURIComponent(key).replace(/[^a-zA-Z0-9]/g, '_').substring(0, 100);
+    }
+
+    function openVisualVaultDb() {
+        return new Promise((resolve) => {
+            if (!window.indexedDB) {
+                resolve(null);
+                return;
+            }
+            const req = indexedDB.open(VISUAL_VAULT_DB, 1);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(VISUAL_VAULT_STORE)) {
+                    db.createObjectStore(VISUAL_VAULT_STORE, { keyPath: "mediaRef" });
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+        });
+    }
+
+    async function getVaultMediaByRef(mediaRef) {
+        const db = await openVisualVaultDb();
+        if (!db) return "";
+        return new Promise((resolve) => {
+            const tx = db.transaction(VISUAL_VAULT_STORE, "readonly");
+            const store = tx.objectStore(VISUAL_VAULT_STORE);
+            if (mediaRef) {
+                const req = store.get(mediaRef);
+                req.onsuccess = () => resolve(req.result?.mediaData || "");
+                req.onerror = () => resolve("");
+            } else {
+                const allReq = store.getAll();
+                allReq.onsuccess = () => {
+                    const list = allReq.result || [];
+                    resolve(list.length > 0 ? (list[0].mediaData || "") : "");
+                };
+                allReq.onerror = () => resolve("");
+            }
+        });
+    }
+
+    function getAllAvailableVideos() {
+        const published = JSON.parse(localStorage.getItem('all_published_videos') || '[]');
+        const appVideos = JSON.parse(localStorage.getItem('app_videos') || '[]');
+        const combined = [...(Array.isArray(published) ? published : []), ...(Array.isArray(appVideos) ? appVideos : [])];
+        return combined.filter(Boolean);
+    }
+
+    async function resolvePlayableVideoObject() {
+        const selected = JSON.parse(localStorage.getItem('selectedVideo') || 'null');
+        const pool = getAllAvailableVideos();
+        let candidate = selected || pool[0] || null;
+
+        if (!candidate) {
+            const vaultFallback = await getVaultMediaByRef("");
+            candidate = {
+                id: "auto_play_default",
+                title: vaultFallback ? "فيديو Zozen المخزن" : "مقطع تعريفي - Zozen",
+                url: vaultFallback || FALLBACK_SAMPLE_VIDEO,
+                userName: "Zozen",
+                accountName: "@zozen",
+                category: "عام",
+                views: 0,
+                likes: 0
+            };
+        }
+
+        const ref = candidate.mediaRef || candidate.media_ref || "";
+        const vaultSrc = ref ? await getVaultMediaByRef(ref) : "";
+        const resolvedUrl = candidate.url || candidate.video_url || vaultSrc || (await getVaultMediaByRef("")) || FALLBACK_SAMPLE_VIDEO;
+
+        return {
+            ...candidate,
+            url: resolvedUrl,
+            userName: candidate.userName || candidate.author || candidate.owner_username || "مستخدم",
+            accountName: candidate.accountName || (candidate.author ? `@${String(candidate.author).replace(/^@/, '')}` : "@user"),
+            category: candidate.category || "عام",
+            views: parseInt(candidate.views) || 0,
+            likes: parseInt(candidate.likes) || 0
+        };
     }
 
     let initialized = false;
@@ -171,20 +255,13 @@
 
     window.addEventListener('firebase-loaded', safeInit);
     document.addEventListener('DOMContentLoaded', () => {
-        setTimeout(safeInit, 300);
+        setTimeout(safeInit, 200);
     });
 
     async function initPlayer() {
-        let selectedVideoFromStorage = JSON.parse(localStorage.getItem('selectedVideo'));
-        
-        if (!selectedVideoFromStorage || !selectedVideoFromStorage.url) {
-            document.getElementById('mainVideoTitle').innerText = "يرجى اختيار فيديو من الصفحة الرئيسية (inndex.html) لتشغيله.";
-            document.getElementById('suggestionsGrid').innerHTML = "<p style='color: #999; font-size: 14px;'>اختر فيديو من الرئيسية أولاً.</p>";
-            return;
-        }
+        currentVideo = await resolvePlayableVideoObject();
+        localStorage.setItem('selectedVideo', JSON.stringify(currentVideo));
 
-        currentVideo = selectedVideoFromStorage;
-        
         if (window.firebaseTools && window.db && currentVideo.url) {
             try {
                 const videoDocId = generateDocId(currentVideo.url);
@@ -192,7 +269,7 @@
                 const docSnap = await window.firebaseTools.getDoc(docRef);
                 
                 if (docSnap.exists()) {
-                    currentVideo.views = docSnap.data().views || 0;
+                    currentVideo.views = docSnap.data().views || currentVideo.views || 0;
                 } else {
                     await window.firebaseTools.setDoc(docRef, {
                         url: currentVideo.url,
@@ -218,19 +295,19 @@
         if (video && video.url) {
             player.src = video.url;
             player.load();
-            player.play().catch(e => console.log("التشغيل يتطلب تفاعل المستخدم"));
+            player.play().catch(() => {});
         }
 
-        document.getElementById('mainVideoTitle').innerText = video.title || 'بدون عنوان';
+        document.getElementById('mainVideoTitle').innerText = video.title || 'مقطع Zozen';
         document.getElementById('mainVideoViews').innerText = video.views || 0;
         document.getElementById('mainUserName').innerText = video.userName || 'مستخدم';
-        document.getElementById('mainAccountName').innerText = video.accountName || '';
+        document.getElementById('mainAccountName').innerText = video.accountName || '@user';
         
         const accountImgUrl = video.accountImg || 'https://via.placeholder.com/50/orange/white?text=User';
         document.getElementById('mainAccountImg').src = accountImgUrl;
 
         document.getElementById('accountLinkContainer').onclick = function() {
-            window.location.href = `jndfsl.html?account=${encodeURIComponent(video.accountName)}&username=${encodeURIComponent(video.userName)}`;
+            window.location.href = `jndfsl.html?account=${encodeURIComponent(video.accountName || '')}&username=${encodeURIComponent(video.userName || '')}`;
         };
 
         const likeBtn = document.getElementById('likeButton');
@@ -250,21 +327,18 @@
         loadComments(video.url);
     }
 
-    // --- خوارزمية احتساب المشاهدة (50% أو أكثر أو عند النهاية) ---
     async function checkViewProgress(isEnded = false) {
         const player = document.getElementById('mainVideoPlayer');
         if (!currentVideo || viewCountedForCurrentSession || !player.duration) return;
 
         const watchRatio = player.currentTime / player.duration;
 
-        // الاحتساب يتم إذا شوهد نصف الفيديو (50%) أو أغلبه أو نهايته
         if (watchRatio >= 0.5 || isEnded) {
             viewCountedForCurrentSession = true;
 
             currentVideo.views = (parseInt(currentVideo.views) || 0) + 1;
             document.getElementById('mainVideoViews').innerText = currentVideo.views;
 
-            // تحديث السحابة Firebase
             if (window.firebaseTools && window.db) {
                 try {
                     const videoDocId = generateDocId(currentVideo.url);
@@ -277,7 +351,6 @@
                 }
             }
 
-            // تحديث الذاكرة المحلية
             localStorage.setItem('selectedVideo', JSON.stringify(currentVideo));
             let allVideos = JSON.parse(localStorage.getItem('app_videos')) || [];
             allVideos = allVideos.map(v => v.url === currentVideo.url ? { ...v, views: currentVideo.views } : v);
@@ -285,7 +358,6 @@
         }
     }
 
-    // تسجيل اهتمام المستخدم بالتصنيف (لنظام اقتراحات يوتيوب)
     function recordUserInterest(category) {
         if (!category) return;
         let interests = JSON.parse(localStorage.getItem('user_interests')) || {};
@@ -316,7 +388,7 @@
             if (!likedUsers.includes(currentViewer)) {
                 likedUsers.push(currentViewer);
             }
-            recordUserInterest(currentVideo.category || 'عام'); // التفاعل بالإعجاب يزيد الاهتمام
+            recordUserInterest(currentVideo.category || 'عام');
         }
         
         likeCountSpan.innerText = currentLikes;
@@ -332,12 +404,11 @@
 
     function loadRecommendations() {
         const suggestionsGrid = document.getElementById('suggestionsGrid');
-        const allVideos = JSON.parse(localStorage.getItem('app_videos')) || [];
+        const allVideos = getAllAvailableVideos();
         const userInterests = JSON.parse(localStorage.getItem('user_interests')) || {};
 
-        let filtered = allVideos.filter(v => v.url !== (currentVideo ? currentVideo.url : ''));
+        let filtered = allVideos.filter(v => (v.url || v.id) !== (currentVideo ? (currentVideo.url || currentVideo.id) : ''));
 
-        // ترتيب المقترحات الجانبية حسب تصنيف الفيديو المفتوح واهتمامات المتابع
         filtered.sort((a, b) => {
             let scoreA = (a.category === currentVideo.category ? 20 : 0) + (userInterests[a.category] || 0) + (a.views || 0);
             let scoreB = (b.category === currentVideo.category ? 20 : 0) + (userInterests[b.category] || 0) + (b.views || 0);
@@ -352,13 +423,14 @@
         }
 
         suggestionsGrid.innerHTML = window.suggestedVideosList.map((v, index) => {
+            const thumbSrc = v.url || v.video_url || FALLBACK_SAMPLE_VIDEO;
             return `
                 <div class="suggested-card" onclick="playSuggestedVideoByIndex(${index})">
-                    <video class="suggested-thumb" src="${v.url}#t=0.5" preload="metadata"></video>
+                    <video class="suggested-thumb" src="${thumbSrc}#t=0.5" preload="metadata" muted></video>
                     <div class="suggested-info">
                         <span class="suggested-video-title">${v.title || 'بدون عنوان'}</span>
                         <span class="suggested-meta">
-                            <i class="fas fa-user" style="font-size: 10px;"></i> ${v.userName || 'مستخدم'} | المشاهدات: ${v.views || 0}
+                            <i class="fas fa-user" style="font-size: 10px;"></i> ${v.userName || v.author || 'مستخدم'} | المشاهدات: ${v.views || 0}
                         </span>
                     </div>
                 </div>
@@ -366,14 +438,14 @@
         }).join('');
     }
 
-    function playSuggestedVideoByIndex(index) {
+    async function playSuggestedVideoByIndex(index) {
         const videoObject = window.suggestedVideosList[index];
         if (!videoObject) return;
         
-        currentVideo = videoObject;
-        viewCountedForCurrentSession = false;
         localStorage.setItem('selectedVideo', JSON.stringify(videoObject));
-        renderMainVideo(videoObject);
+        currentVideo = await resolvePlayableVideoObject();
+        viewCountedForCurrentSession = false;
+        renderMainVideo(currentVideo);
         recordUserInterest(currentVideo.category || 'عام');
         loadRecommendations();
         window.scrollTo({ top: 0, behavior: 'smooth' });

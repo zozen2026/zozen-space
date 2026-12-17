@@ -16,8 +16,6 @@
             --card-bg: #ffffff;
             --accent-color: #ff6600;
             --text-color: #333333;
-            --danger-color: #ef4444;
-            --warning-color: #f59e0b;
             --success-color: #22c55e;
         }
         body { 
@@ -68,10 +66,31 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 16px;
             padding: 0 30px;
             z-index: 500;
             box-shadow: 0 2px 10px rgba(0,0,0,0.05);
             transition: 0.3s;
+        }
+
+        .zozen-brand-top {
+            order: -1;
+            margin-left: auto;
+            margin-right: 0;
+            direction: ltr;
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            user-select: none;
+        }
+        .zozen-brand-top .zo-part {
+            color: var(--accent-color);
+        }
+        .zozen-brand-top .zen-part {
+            color: var(--success-color);
         }
 
         .my-logo { width: 40px; height: 40px; object-fit: contain; }
@@ -109,68 +128,73 @@
             display: flex;
             flex-direction: column;
             transition: transform 0.3s, border-bottom 0.3s;
+            cursor: pointer;
         }
         .video-card:hover {
             transform: translateY(-5px);
             border-bottom: 4px solid orange;
         }
 
+        .thumb-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #111827;
+            overflow: hidden;
+        }
+
         .video-thumb { 
             width: 100%; 
-            aspect-ratio: 16 / 9; 
-            background: #000; 
+            height: 100%;
             object-fit: cover; 
             display: block;
-            cursor: pointer;
+            pointer-events: none;
         }
 
-        .video-info-area { padding: 15px; flex-grow: 1; text-align: right; }
-        .video-title { font-weight: bold; color: #333; margin-bottom: 8px; display: block; font-size: 1.05rem; cursor: pointer; transition: color 0.2s; }
-        .video-title:hover { color: var(--accent-color); }
-        
-        .card-meta { color: #666; font-size: 13px; display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
-        
-        .ai-badges {
-            display: flex;
-            gap: 5px;
-            flex-wrap: wrap;
-            margin-top: 5px;
-        }
-        .badge {
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 10px;
-            font-weight: bold;
-        }
-        .badge-testing { background-color: var(--warning-color); color: #000; }
-        .badge-promoted { background-color: var(--success-color); color: #fff; }
-        .badge-forgiven { background-color: #8b5cf6; color: #fff; }
-
-        .ai-actions {
-            display: flex;
-            gap: 5px;
-            padding: 0 15px 15px 15px;
-        }
-        .ai-btn {
-            flex: 1;
-            padding: 6px 4px;
-            font-size: 11px;
-            border: none;
+        .video-duration-label {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            background: rgba(0, 0, 0, 0.78);
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 3px 8px;
             border-radius: 6px;
-            cursor: pointer;
-            font-weight: bold;
-            color: white;
-            transition: opacity 0.2s;
+            direction: ltr;
+            letter-spacing: 0.3px;
         }
-        .btn-like { background-color: var(--success-color); }
-        .btn-watch { background-color: var(--accent-color); }
-        .btn-skip { background-color: var(--danger-color); }
-        .ai-btn:hover { opacity: 0.85; }
+
+        .video-info-area {
+            padding: 14px 16px;
+            flex-grow: 1;
+            text-align: right;
+        }
+
+        .video-title {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 6px;
+            display: block;
+            font-size: 1.05rem;
+            transition: color 0.2s;
+        }
+        .video-card:hover .video-title {
+            color: var(--accent-color);
+        }
+        
+        .card-meta {
+            color: #666;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
 
         .profile-fixed-btn {
             position: absolute;
-            top: 20px;
-            left: 60%;
+            top: 10px;
+            left: 50%;
             transform: translateX(-50%);
             display: inline-flex;
             justify-content: center;
@@ -208,6 +232,10 @@
             }
             .sidebar a { margin-bottom: 0; font-size: 22px; }
             .header-top { right: 0; height: 65px; padding: 0 15px; left: 0; }
+            .zozen-brand-top { font-size: 20px; }
+            .search-box { width: 170px; }
+            .profile-fixed-btn { width: 44px; height: 44px; top: 10px; left: 55%; }
+            .profile-fixed-btn svg { width: 24px; height: 24px; }
             .video-grid { grid-template-columns: 1fr !important; padding: 80px 15px 85px 15px; gap: 20px; }
             .multi-lang-msg { grid-column: span 1; }
         }
@@ -217,10 +245,10 @@
 
     <!-- Sidebar -->
     <div class="sidebar">
-        <a href="index.html"><i class="fas fa-house"></i></a>
-        <a href="profile.html"><i class="fas fa-circle-user"></i></a>
-        <a href="bell.html"><i class="fas fa-bell"></i></a>
-        <a href="create.html"><i class="fas fa-external-link-alt"></i></a>
+        <a href="index.html" title="الرئيسية"><i class="fas fa-house"></i></a>
+        <a href="profile.html" id="sidebarProfileLink" title="البروفايل"><i class="fas fa-circle-user"></i></a>
+        <a href="bell.html" id="sidebarBellLink" title="الإشعارات"><i class="fas fa-bell"></i></a>
+        <a href="create.html" id="sidebarCreateLink" title="إنشاء"><i class="fas fa-external-link-alt"></i></a>
     </div>
 
     <div class="header-top">
@@ -235,8 +263,11 @@
                 <input type="text" name="query" placeholder="Search for a video...">
             </form>
         </div>
-        <a href="profile.html" class="profile-fixed-btn">
+        <a href="profile.html" id="headerProfileLink" class="profile-fixed-btn" aria-label="إنشاء حساب أو البروفايل">
             <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        </a>
+        <a href="index.html" class="zozen-brand-top" aria-label="Zozen">
+            <span class="zo-part">Zo</span><span class="zen-part">zen</span>
         </a>
     </div>
 
@@ -245,6 +276,7 @@
     <script>
         const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
+        const SESSION_STORAGE_KEY = "zozen_home_session";
 
         let supabaseClient = null;
         if (window.supabase) {
@@ -258,7 +290,59 @@
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[ch]));
 
-        const isSafeMediaUrl = (url = '') => /^(https?:\/\/|blob:|data:video\/)/i.test(String(url).trim());
+        const isSafeMediaUrl = (url = '') => /^(https?:\/\/|blob:|data:video\/|data:image\/|\.{0,2}\/)/i.test(String(url).trim());
+
+        function formatDuration(rawDuration) {
+            if (typeof rawDuration === 'string' && rawDuration.trim()) {
+                return rawDuration.trim();
+            }
+            const totalSeconds = Number(rawDuration);
+            if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) {
+                return "0:00";
+            }
+            const rounded = Math.floor(totalSeconds);
+            const hours = Math.floor(rounded / 3600);
+            const minutes = Math.floor((rounded % 3600) / 60);
+            const seconds = rounded % 60;
+            const secStr = String(seconds).padStart(2, '0');
+            if (hours > 0) {
+                return `${hours}:${String(minutes).padStart(2, '0')}:${secStr}`;
+            }
+            return `${minutes}:${secStr}`;
+        }
+
+        function saveHomeSession(extra = {}) {
+            try {
+                const existing = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || '{}');
+                const payload = {
+                    ...existing,
+                    userVector: Array.isArray(userVector) ? [...userVector] : [0, 0, 0, 0, 0],
+                    displayedVideos: Array.isArray(displayedVideos) ? displayedVideos : [],
+                    savedAt: Date.now(),
+                    ...extra
+                };
+                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+            } catch (e) {
+                console.log("Failed to save session locally");
+            }
+        }
+
+        function restoreHomeSession() {
+            try {
+                const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed.userVector) && parsed.userVector.length === 5) {
+                    userVector = parsed.userVector.map(v => Number(v) || 0);
+                }
+                if (Array.isArray(parsed.displayedVideos)) {
+                    displayedVideos = parsed.displayedVideos;
+                }
+                return parsed;
+            } catch (e) {
+                return null;
+            }
+        }
 
         function hasActiveAccount() {
             const keys = ['currentUser', 'zeno_current_user', 'zeno_session_backup'];
@@ -275,6 +359,69 @@
                 }
             }
             return false;
+        }
+
+        function getProfileTargetUrl() {
+            return hasActiveAccount() ? 'profile2.html' : 'profile.html';
+        }
+
+        function getBellTargetUrl() {
+            return hasActiveAccount() ? 'bell2.html' : 'bell.html';
+        }
+
+        function getCreateTargetUrl() {
+            return hasActiveAccount() ? 'create2.html' : 'create.html';
+        }
+
+        function syncProfileLinks() {
+            const accountExists = hasActiveAccount();
+            const profileTargetUrl = accountExists ? 'profile2.html' : 'profile.html';
+            const bellTargetUrl = accountExists ? 'bell2.html' : 'bell.html';
+            const createTargetUrl = accountExists ? 'create2.html' : 'create.html';
+
+            const sidebarProfileLink = document.getElementById('sidebarProfileLink');
+            const sidebarBellLink = document.getElementById('sidebarBellLink');
+            const sidebarCreateLink = document.getElementById('sidebarCreateLink');
+            const headerProfileLink = document.getElementById('headerProfileLink');
+
+            if (sidebarProfileLink) {
+                sidebarProfileLink.setAttribute('href', profileTargetUrl);
+            }
+            if (sidebarBellLink) {
+                sidebarBellLink.setAttribute('href', bellTargetUrl);
+            }
+            if (sidebarCreateLink) {
+                sidebarCreateLink.setAttribute('href', createTargetUrl);
+            }
+            if (headerProfileLink) {
+                headerProfileLink.setAttribute('href', profileTargetUrl);
+                headerProfileLink.style.display = accountExists ? 'none' : 'inline-flex';
+            }
+        }
+
+        function bindSidebarAccountNavigation() {
+            const sidebarProfileLink = document.getElementById('sidebarProfileLink');
+            const sidebarBellLink = document.getElementById('sidebarBellLink');
+            const sidebarCreateLink = document.getElementById('sidebarCreateLink');
+
+            if (sidebarProfileLink) {
+                sidebarProfileLink.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    window.location.href = getProfileTargetUrl();
+                });
+            }
+            if (sidebarBellLink) {
+                sidebarBellLink.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    window.location.href = getBellTargetUrl();
+                });
+            }
+            if (sidebarCreateLink) {
+                sidebarCreateLink.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    window.location.href = getCreateTargetUrl();
+                });
+            }
         }
 
         function textToVector(text) {
@@ -302,21 +449,113 @@
             return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
         }
 
+        function attachDurationListeners() {
+            const grid = document.getElementById('mainGrid');
+            const videos = grid.querySelectorAll('video[data-duration-target]');
+            videos.forEach(vid => {
+                const targetId = vid.getAttribute('data-duration-target');
+                const labelEl = document.getElementById(targetId);
+                if (!labelEl) return;
+
+                const updateTime = () => {
+                    if (Number.isFinite(vid.duration) && vid.duration > 0) {
+                        labelEl.textContent = formatDuration(vid.duration);
+                    }
+                };
+
+                if (vid.readyState >= 1) {
+                    updateTime();
+                } else {
+                    vid.addEventListener('loadedmetadata', updateTime, { once: true });
+                }
+            });
+        }
+
+        function renderVideosGrid(scoredPosts) {
+            const grid = document.getElementById('mainGrid');
+            let htmlContent = '';
+            let activeCount = 0;
+
+            scoredPosts.forEach((post, i) => {
+                if (post.is_buried) return;
+                activeCount++;
+                const idxVal = post.originalIndex !== undefined ? post.originalIndex : i;
+                const safeTitle = escapeHtml(post.title || 'Untitled');
+                const safeAuthor = escapeHtml(post.author || 'User');
+                const safeId = escapeHtml(post.id);
+                const durationId = `dur_${i}_${String(post.id ?? i).replace(/[^a-zA-Z0-9_-]/g, '')}`;
+                const initialDuration = escapeHtml(formatDuration(post.duration));
+
+                const thumbSource = post.thumbnail || post.poster || post.url || '';
+                const safeThumb = isSafeMediaUrl(thumbSource) ? escapeHtml(thumbSource) : '';
+                const isImageThumb = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(thumbSource) || /^data:image\//i.test(thumbSource);
+
+                const mediaTag = isImageThumb
+                    ? `<img class="video-thumb" src="${safeThumb}" alt="${safeTitle}" loading="lazy">`
+                    : `<video class="video-thumb" src="${safeThumb}" preload="metadata" muted playsinline data-duration-target="${durationId}"></video>`;
+
+                htmlContent += `
+                    <div class="video-card" onclick="selectVideo(${Number(idxVal) || 0}, '${safeId}')">
+                        <div class="thumb-wrapper">
+                            ${mediaTag}
+                            <span class="video-duration-label" id="${durationId}">${initialDuration}</span>
+                        </div>
+                        <div class="video-info-area">
+                            <span class="video-title">${safeTitle}</span>
+                            <div class="card-meta">
+                                <i class="fas fa-user"></i>
+                                <span>${safeAuthor}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            if (activeCount === 0) {
+                grid.innerHTML = `
+                    <div class="multi-lang-msg">
+                        <span class="lang-en">No active videos available.</span>
+                        <span class="lang-ar">لا توجد فيديوهات متاحة حالياً.</span>
+                        <span class="lang-ru">Нет доступных видео.</span>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = htmlContent;
+            attachDurationListeners();
+        }
+
         window.addEventListener("DOMContentLoaded", async () => {
+            bindSidebarAccountNavigation();
+            syncProfileLinks();
+
+            const restored = restoreHomeSession();
+
             if (supabaseClient) {
                 try {
                     const { data } = await supabaseClient.auth.getSession();
-                    if (data?.session?.user && !hasActiveAccount()) {
-                        localStorage.setItem('zeno_current_user', JSON.stringify({
-                            id: data.session.user.id,
-                            email: data.session.user.email || '',
-                            username: data.session.user.user_metadata?.username || data.session.user.email || data.session.user.id
-                        }));
+                    if (data?.session?.user) {
+                        saveHomeSession({ authUserId: data.session.user.id });
+                        if (!hasActiveAccount()) {
+                            localStorage.setItem('zeno_current_user', JSON.stringify({
+                                id: data.session.user.id,
+                                email: data.session.user.email || '',
+                                username: data.session.user.user_metadata?.username || data.session.user.email || data.session.user.id
+                            }));
+                        }
                     }
                 } catch (e) {
                     console.log("Session check bypassed safely");
                 }
             }
+
+            syncProfileLinks();
+
+            if (restored && Array.isArray(restored.displayedVideos) && restored.displayedVideos.length > 0) {
+                renderVideosGrid(restored.displayedVideos);
+            }
+
             await loadAndProcessVideosFromCloud();
         });
 
@@ -342,6 +581,8 @@
                     title: post.title || "Untitled",
                     author: post.author || "User",
                     url: post.url,
+                    thumbnail: post.thumbnail || post.poster || '',
+                    duration: post.duration || '',
                     views: post.views !== undefined ? post.views : Math.floor(Math.random() * 120),
                     ignores: post.ignores !== undefined ? post.ignores : 0,
                     forgiveness_used: post.forgiveness_used !== undefined ? post.forgiveness_used : false,
@@ -352,6 +593,7 @@
 
             if (posts.length === 0) {
                 displayedVideos = [];
+                saveHomeSession({ displayedVideos: [] });
                 grid.innerHTML = `
                     <div class="multi-lang-msg">
                         <span class="lang-en">No published videos available.</span>
@@ -363,7 +605,7 @@
             }
 
             let scoredPosts = posts.map(post => {
-                if (post.is_buried) return { ...post, score: -999, statusText: "Buried (مدفون)", badgeClass: "" };
+                if (post.is_buried) return { ...post, score: -999 };
 
                 if (post.ignores >= 1000) {
                     if (!post.forgiveness_used) {
@@ -371,127 +613,23 @@
                         post.ignores = 500;
                     } else {
                         post.is_buried = true;
-                        return { ...post, score: -999, statusText: "Buried (مدفون)", badgeClass: "" };
+                        return { ...post, score: -999 };
                     }
                 }
 
                 let vVec = textToVector((post.title || '') + " " + (post.author || ""));
                 let similarity = calculateCosineSimilarity(userVector, vVec);
-
-                let statusText = "مرحلة الاختبار (Sandbox)";
-                let badgeClass = "badge-testing";
-
-                if (post.forgiveness_used) {
-                    statusText = "تحت العفو (Probation)";
-                    badgeClass = "badge-forgiven";
-                } else if (post.views >= 100) {
-                    statusText = "مرشح ومروّج (Promoted)";
-                    badgeClass = "badge-promoted";
+                if (post.views >= 100 && !post.forgiveness_used) {
                     similarity += 0.3;
                 }
 
-                return { ...post, score: similarity, statusText, badgeClass };
+                return { ...post, score: similarity };
             });
 
             scoredPosts.sort((a, b) => b.score - a.score);
             displayedVideos = scoredPosts.filter(p => !p.is_buried);
-
-            let htmlContent = '';
-            let activeCount = 0;
-
-            scoredPosts.forEach((post) => {
-                if (post.is_buried) return;
-                activeCount++;
-                let idxVal = post.originalIndex !== undefined ? post.originalIndex : post.id;
-                const safeUrl = isSafeMediaUrl(post.url) ? escapeHtml(post.url) : '';
-                const safeTitle = escapeHtml(post.title || 'Untitled');
-                const safeAuthor = escapeHtml(post.author || 'User');
-                const safeId = escapeHtml(post.id);
-
-                htmlContent += `
-                    <div class="video-card">
-                        <video class="video-thumb" src="${safeUrl}" controls preload="metadata" onclick="selectVideo(${Number(idxVal) || 0}, '${safeId}')"></video>
-                        <div class="video-info-area">
-                            <span class="video-title" onclick="selectVideo(${Number(idxVal) || 0}, '${safeId}')">${safeTitle}</span>
-                            <div class="card-meta">
-                                <span><i class="fas fa-user"></i> ${safeAuthor}</span>
-                                <span>👁️ المشاهدات: ${Number(post.views) || 0} | ⚠️ التجاهل: ${Number(post.ignores) || 0}</span>
-                                <div class="ai-badges">
-                                    <span class="badge ${escapeHtml(post.badgeClass)}">${escapeHtml(post.statusText)}</span>
-                                    <span class="badge" style="background:#334155; color:#fff;">الدرجة: ${Number(post.score || 0).toFixed(2)}</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="ai-actions">
-                            <button class="ai-btn btn-like" onclick="interactWithCloudVideo('${safeId}', 'like', ${Number(post.originalIndex) || 0})">👍 إعجاب</button>
-                            <button class="ai-btn btn-watch" onclick="interactWithCloudVideo('${safeId}', 'watch', ${Number(post.originalIndex) || 0})">▶️ مشاهدة</button>
-                            <button class="ai-btn btn-skip" onclick="interactWithCloudVideo('${safeId}', 'skip', ${Number(post.originalIndex) || 0})">⏭️ تخطي</button>
-                        </div>
-                    </div>
-                `;
-            });
-
-            if (activeCount === 0) {
-                grid.innerHTML = `
-                    <div class="multi-lang-msg">
-                        <span class="lang-en">No active recommendations available.</span>
-                        <span class="lang-ar">لا توجد توصيات نشطة متاحة.</span>
-                        <span class="lang-ru">Нет активных рекомендаций.</span>
-                    </div>
-                `;
-                return;
-            }
-
-            grid.innerHTML = htmlContent;
-        }
-
-        async function interactWithCloudVideo(videoId, action, originalIndex) {
-            let rawPosts = JSON.parse(localStorage.getItem('all_published_videos') || '[]');
-            let targetIdx = originalIndex !== undefined && originalIndex >= 0 ? originalIndex : rawPosts.findIndex(p => p.id == videoId);
-            
-            if (targetIdx === -1 && rawPosts.length === 0) return;
-            
-            let post = rawPosts[targetIdx] || { title: "Test Video", views: 50, ignores: 0 };
-            if (post.views === undefined) post.views = 50;
-            if (post.ignores === undefined) post.ignores = 0;
-
-            let vVec = textToVector(post.title);
-            let weight = 0;
-
-            if (action === 'like') {
-                weight = 2.0;
-                post.views += 1;
-            } else if (action === 'watch') {
-                weight = 1.0;
-                post.views += 1;
-            } else if (action === 'skip') {
-                weight = -1.5;
-                post.ignores += 500;
-            }
-
-            for (let i = 0; i < userVector.length; i++) {
-                userVector[i] += vVec[i] * weight;
-            }
-
-            if (rawPosts[targetIdx]) {
-                rawPosts[targetIdx] = post;
-                localStorage.setItem('all_published_videos', JSON.stringify(rawPosts));
-            }
-
-            if (supabaseClient) {
-                try {
-                    await supabaseClient.from('videos').update({
-                        views: post.views,
-                        ignores: post.ignores,
-                        forgiveness_used: post.forgiveness_used,
-                        is_buried: post.is_buried
-                    }).eq('id', videoId);
-                } catch (e) {
-                    console.log("Supabase sync update saved locally");
-                }
-            }
-
-            await loadAndProcessVideosFromCloud();
+            saveHomeSession({ displayedVideos });
+            renderVideosGrid(scoredPosts);
         }
 
         function selectVideo(index, videoId) {
@@ -504,6 +642,7 @@
 
             if (chosenVideo) {
                 localStorage.setItem('selectedVideo', JSON.stringify(chosenVideo));
+                saveHomeSession({ selectedVideoId: chosenVideo.id || videoId });
             }
 
             const targetPlayer = hasActiveAccount() ? 'v2.html' : 'v.html';

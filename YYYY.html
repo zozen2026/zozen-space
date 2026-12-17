@@ -194,21 +194,23 @@
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const PUBLISHER_DB_NAME = "ZozenPublisherMediaDB_v1";
-    const PUBLISHER_STORE_NAME = "publisher_videos";
+    // مكان تخزين الفيديو المرئي (منفصل عن السحابة)
+    const VISUAL_VAULT_DB = "ZozenVideoVault_v1";
+    const VISUAL_VAULT_STORE = "visual_media";
+    const PUBLISHED_VIDEOS_KEY = "all_published_videos";
+    const HOME_SESSION_KEY = "zozen_home_session";
 
     let videoDataUrl = "";
     let currentUsername = "default_user";
     let selectedAudiences = [];
 
-    function openPublisherMediaDb() {
+    function openVisualVaultDb() {
         return new Promise((resolve, reject) => {
-            const req = indexedDB.open(PUBLISHER_DB_NAME, 1);
+            const req = indexedDB.open(VISUAL_VAULT_DB, 1);
             req.onupgradeneeded = (e) => {
                 const db = e.target.result;
-                if (!db.objectStoreNames.contains(PUBLISHER_STORE_NAME)) {
-                    const store = db.createObjectStore(PUBLISHER_STORE_NAME, { keyPath: "id" });
-                    store.createIndex("author", "author", { unique: false });
+                if (!db.objectStoreNames.contains(VISUAL_VAULT_STORE)) {
+                    db.createObjectStore(VISUAL_VAULT_STORE, { keyPath: "mediaRef" });
                 }
             };
             req.onsuccess = () => resolve(req.result);
@@ -216,27 +218,65 @@
         });
     }
 
-    async function saveVideoToPublisherAccount(record) {
-        const db = await openPublisherMediaDb();
+    async function storeVisualMediaElsewhere(mediaRef, mediaData, author) {
+        const db = await openVisualVaultDb();
         return new Promise((resolve, reject) => {
-            const tx = db.transaction(PUBLISHER_STORE_NAME, "readwrite");
-            tx.objectStore(PUBLISHER_STORE_NAME).put(record);
-            tx.oncomplete = () => resolve(record);
+            const tx = db.transaction(VISUAL_VAULT_STORE, "readwrite");
+            tx.objectStore(VISUAL_VAULT_STORE).put({
+                mediaRef,
+                mediaData,
+                author,
+                savedAt: new Date().toISOString()
+            });
+            tx.oncomplete = () => resolve(true);
             tx.onerror = () => reject(tx.error);
         });
     }
 
-    function isDirectWebUrl(val) {
-        return /^https?:\/\//i.test(String(val || "").trim());
+    function resolvePublisherUsername() {
+        const direct = localStorage.getItem("user_username");
+        if (direct && direct.trim()) return direct.trim();
+
+        const keys = ["zeno_current_user", "currentUser", "zeno_session_backup"];
+        for (const key of keys) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) continue;
+                const parsed = JSON.parse(raw);
+                const name = parsed?.username || parsed?.accountName || parsed?.name || parsed?.full_name || parsed?.email;
+                if (name) return String(name);
+            } catch (_) {}
+        }
+        return "default_user";
+    }
+
+    function addPublishedItemToHomeFeed(item) {
+        try {
+            const existing = JSON.parse(localStorage.getItem(PUBLISHED_VIDEOS_KEY) || "[]");
+            const filtered = Array.isArray(existing)
+                ? existing.filter(v => String(v.id) !== String(item.id))
+                : [];
+            filtered.unshift(item);
+            localStorage.setItem(PUBLISHED_VIDEOS_KEY, JSON.stringify(filtered));
+
+            const sessionRaw = localStorage.getItem(HOME_SESSION_KEY);
+            const sessionObj = sessionRaw ? JSON.parse(sessionRaw) : {};
+            const currentDisplayed = Array.isArray(sessionObj.displayedVideos) ? sessionObj.displayedVideos : [];
+            const updatedDisplayed = [item, ...currentDisplayed.filter(v => String(v.id) !== String(item.id))];
+
+            localStorage.setItem(HOME_SESSION_KEY, JSON.stringify({
+                ...sessionObj,
+                displayedVideos: updatedDisplayed,
+                savedAt: Date.now()
+            }));
+        } catch (err) {
+            console.warn("تعذر تحديث قائمة الفيديوهات المنشورة لصفحة index.html:", err);
+        }
     }
 
     window.addEventListener("DOMContentLoaded", () => {
         videoDataUrl = sessionStorage.getItem("capturedVideo") || "";
-
-        const savedUsername = localStorage.getItem("user_username");
-        if (savedUsername) {
-            currentUsername = savedUsername;
-        }
+        currentUsername = resolvePublisherUsername();
 
         const videoElement = document.getElementById("pulledVideo");
         const msg = document.getElementById("msg");
@@ -284,72 +324,84 @@
         btn.disabled = true;
 
         const postId = Date.now();
-        const cleanWebLink = isDirectWebUrl(videoDataUrl) ? videoDataUrl.trim() : "";
+        const mediaRef = `vault_${postId}_${Math.random().toString(36).slice(2, 8)}`;
 
-        // 1. حفظ الفيديو في حساب الناشر محلياً (IndexedDB + سجل حساب الناشر)
+        // 1. حفظ الفيديو المرئي في مكان التخزين الآخر (IndexedDB) وليس في السحابة
         try {
-            await saveVideoToPublisherAccount({
-                id: postId,
-                author: currentUsername,
-                title: title,
-                description: desc,
-                videoUrl: cleanWebLink,
-                mediaData: videoDataUrl, // يُحفظ محلياً في حساب الناشر فقط
-                target_country: targetCountry,
-                target_audience: selectedAudiences,
-                disable_comments: disableComments,
-                date: new Date().toISOString()
-            });
-        } catch (dbErr) {
-            console.warn("تعذر الحفظ في IndexedDB:", dbErr);
+            await storeVisualMediaElsewhere(mediaRef, videoDataUrl, currentUsername);
+        } catch (vaultErr) {
+            console.error("فشل حفظ الفيديو المرئي في التخزين الآخر:", vaultErr);
+            alert("تعذر حفظ الفيديو المرئي في مساحة التخزين المخصصة.");
+            btn.innerText = "نشر";
+            btn.disabled = false;
+            return;
         }
 
-        // حفظ فهرس محلي خاص بحساب الناشر دون تضخيم localStorage بملف الفيديو الكبير
-        const publisherKey = `publisher_videos_${currentUsername}`;
-        const publisherList = JSON.parse(localStorage.getItem(publisherKey) || "[]");
-        publisherList.unshift({
-            id: postId,
-            title: title,
-            desc: desc,
-            videoUrl: cleanWebLink,
-            hasLocalMedia: Boolean(videoDataUrl),
-            author: currentUsername,
-            target_country: targetCountry,
-            target_audience: selectedAudiences,
-            disable_comments: disableComments,
-            date: new Date().toISOString()
-        });
-        localStorage.setItem(publisherKey, JSON.stringify(publisherList));
-
-        // 2. إرسال النص أو رابط الفيديو فقط إلى السحاب (Supabase) بدون ملف الفيديو
-        const cloudPayload = {
+        // 2. تخزين النص والبيانات الوصفية فقط في السحابة (Supabase) بدون الفيديو المرئي
+        const textOnlyCloudPayload = {
             title: title,
             description: desc,
-            video_url: cleanWebLink, // يرسل الرابط فقط إن وُجد، وإلا نص فارغ وليس ملف الفيديو
-            author: currentUsername
+            author: currentUsername,
+            media_ref: mediaRef,
+            is_published: true
         };
 
-        if (targetCountry) cloudPayload.target_country = targetCountry;
-        if (selectedAudiences.length > 0) cloudPayload.target_audience = selectedAudiences;
-        if (disableComments) cloudPayload.disable_comments = true;
+        if (targetCountry) textOnlyCloudPayload.target_country = targetCountry;
+        if (selectedAudiences.length > 0) textOnlyCloudPayload.target_audience = selectedAudiences;
+        if (disableComments) textOnlyCloudPayload.disable_comments = true;
 
         try {
-            const { error: dbError } = await supabaseClient
+            let { error: dbError } = await supabaseClient
                 .from("videos")
-                .insert([cloudPayload]);
+                .insert([textOnlyCloudPayload]);
+
+            // إذا لم تكن أعمدة مثل media_ref أو is_published مضافة بعد في جدول videos، نعيد المحاولة بالنصوص الأساسية فقط
+            if (dbError) {
+                const minimalTextPayload = {
+                    title: title,
+                    description: desc,
+                    author: currentUsername
+                };
+                if (targetCountry) minimalTextPayload.target_country = targetCountry;
+                if (selectedAudiences.length > 0) minimalTextPayload.target_audience = selectedAudiences;
+                if (disableComments) minimalTextPayload.disable_comments = true;
+
+                const retryRes = await supabaseClient
+                    .from("videos")
+                    .insert([minimalTextPayload]);
+
+                dbError = retryRes.error;
+            }
 
             if (dbError) {
-                console.error("خطأ في رفع النص/الرابط للقاعدة:", dbError.message);
-                alert("حدث خطأ أثناء النشر: " + dbError.message);
+                console.error("خطأ في تخزين النص في السحابة:", dbError.message);
+                alert("حدث خطأ أثناء حفظ النص في السحابة: " + dbError.message);
                 btn.innerText = "نشر";
                 btn.disabled = false;
                 return;
             }
 
-            window.location.href = "profile2.html";
+            // 3. تسجيل الفيديو كمنشور ليظهر في index.html ويشغّل الفيديو المرئي من التخزين الآخر
+            addPublishedItemToHomeFeed({
+                id: postId,
+                title: title,
+                description: desc,
+                author: currentUsername,
+                mediaRef: mediaRef,
+                storageType: "indexeddb_vault",
+                is_published: true,
+                views: 0,
+                ignores: 0,
+                forgiveness_used: false,
+                is_buried: false,
+                created_at: new Date().toISOString()
+            });
+
+            sessionStorage.removeItem("capturedVideo");
+            window.location.href = "index.html";
         } catch (err) {
             console.error("خطأ غير متوقع:", err);
-            alert("حدث خطأ غير متوقع.");
+            alert("حدث خطأ غير متوقع أثناء النشر.");
             btn.innerText = "نشر";
             btn.disabled = false;
         }
