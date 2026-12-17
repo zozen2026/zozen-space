@@ -25,7 +25,6 @@
             position: relative;
         }
 
-        /* معاينة الكاميرا الحية بملء الشاشة */
         #camera-preview {
             position: fixed;
             inset: 0;
@@ -34,14 +33,12 @@
             object-fit: cover;
             background: #0a0a0a;
             z-index: 1;
-            transition: transform 0.25s ease;
         }
 
         #camera-preview.mirrored {
             transform: scaleX(-1);
         }
 
-        /* طبقة تظليل خفيفة لوضوح الأزرار فوق الصورة */
         .camera-overlay-gradient {
             position: fixed;
             inset: 0;
@@ -55,7 +52,6 @@
             pointer-events: none;
         }
 
-        /* زر الرجوع الدائري الأحمر */
         .back-nav-circle {
             position: fixed;
             top: max(20px, env(safe-area-inset-top));
@@ -91,7 +87,6 @@
             margin-left: 4px;
         }
 
-        /* شريط التحكم العلوي الأيمن (العين + قلب الكاميرا) */
         .top-right-controls {
             position: fixed;
             top: max(20px, env(safe-area-inset-top));
@@ -122,7 +117,6 @@
             transform: scale(1.05);
         }
 
-        /* العين البرمجية */
         .eye-shape {
             width: 26px;
             height: 15px;
@@ -141,7 +135,6 @@
             transform: translate(-50%, -50%);
         }
 
-        /* أيقونة قلب الكاميرا */
         .flip-icon {
             width: 22px;
             height: 22px;
@@ -152,7 +145,6 @@
             stroke-linejoin: round;
         }
 
-        /* حاوية الأزرار السفلية */
         .ui-container {
             display: flex;
             gap: 24px;
@@ -166,7 +158,6 @@
             pointer-events: none;
         }
 
-        /* زر التسجيل */
         .record-btn {
             width: 72px;
             height: 72px;
@@ -184,7 +175,6 @@
             transform: scale(1.06);
         }
 
-        /* زر الإيقاف المؤقت */
         .pause-btn {
             width: 50px;
             height: 50px;
@@ -203,7 +193,6 @@
             border-color: #ffffff;
         }
 
-        /* الخط السفلي عند إخفاء الواجهة */
         .status-line {
             position: fixed;
             bottom: max(28px, env(safe-area-inset-bottom));
@@ -245,7 +234,7 @@
     </a>
 
     <div class="top-right-controls">
-        <button type="button" class="icon-circle-btn" onclick="switchCamera()" aria-label="قلب الكاميرا" title="قلب الكاميرا">
+        <button type="button" id="flipCameraBtn" class="icon-circle-btn" onclick="flipCamera()" aria-label="قلب الكاميرا" title="قلب الكاميرا">
             <svg class="flip-icon" viewBox="0 0 24 24">
                 <path d="M20 7h-3.5l-1.5-2h-6L7.5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"></path>
                 <path d="M9 13.5a3 3 0 0 1 5.2-2"></path>
@@ -273,152 +262,90 @@
     <script>
         let isRecording = false;
         let isHidden = false;
-        let facingMode = "user"; // "user" للأمامية و "environment" للخلفية
+        let isFlipping = false;
+        let finishAfterStop = false;
+        let facingMode = "user"; // "user" = أمامية، "environment" = خلفية
         let mediaRecorder = null;
         let recordedChunks = [];
         let streamRef = null;
-        let videoStreamTrack = null;
-        let audioStreamTrack = null;
 
-        function updatePreviewMirror() {
+        function syncMirrorClass() {
             const preview = document.getElementById("camera-preview");
             if (!preview) return;
-            if (facingMode === "user") {
-                preview.classList.add("mirrored");
-            } else {
-                preview.classList.remove("mirrored");
-            }
+            preview.classList.toggle("mirrored", facingMode === "user");
         }
 
-        function stopCurrentStream() {
-            if (streamRef) {
-                streamRef.getTracks().forEach(track => track.stop());
-                streamRef = null;
-            }
+        function stopStream(stream) {
+            if (!stream) return;
+            stream.getTracks().forEach(track => {
+                try {
+                    track.stop();
+                } catch (_) {}
+            });
         }
 
-        async function requestCameraStream(targetFacingMode) {
-            const constraintsList = [
-                {
-                    video: {
-                        facingMode: { ideal: targetFacingMode },
-                        width: { ideal: 1280 },
-                        height: { ideal: 720 }
-                    },
-                    audio: true
-                },
-                {
-                    video: { facingMode: targetFacingMode },
-                    audio: true
-                },
-                {
-                    video: true,
-                    audio: false
-                }
+        async function getStreamForFacing(mode) {
+            const attempts = [
+                { video: { facingMode: { exact: mode } }, audio: true },
+                { video: { facingMode: mode }, audio: true },
+                { video: { facingMode: { exact: mode } }, audio: false },
+                { video: { facingMode: mode }, audio: false }
             ];
 
-            let lastError = null;
-            for (const constraints of constraintsList) {
+            let lastErr = null;
+            for (const constraints of attempts) {
                 try {
                     return await navigator.mediaDevices.getUserMedia(constraints);
                 } catch (err) {
-                    lastError = err;
+                    lastErr = err;
                 }
             }
-            throw lastError || new Error("تعذر الوصول للكاميرا");
+            throw lastErr || new Error("تعذر فتح الكاميرا");
         }
 
-        async function initCameraPreview() {
-            try {
-                updatePreviewMirror();
-                const stream = await requestCameraStream(facingMode);
-                stopCurrentStream();
-                streamRef = stream;
-
-                const preview = document.getElementById("camera-preview");
-                preview.srcObject = stream;
-                await preview.play().catch(() => {});
-            } catch (_) {
-                // يتم طلب الإذن بوضوح عند الضغط على زر التسجيل أو قلب الكاميرا
-            }
+        function attachPreviewStream(stream) {
+            const preview = document.getElementById("camera-preview");
+            preview.srcObject = stream;
+            syncMirrorClass();
+            preview.play().catch(() => {});
         }
 
-        async function switchCamera() {
-            const nextFacing = facingMode === "user" ? "environment" : "user";
-            try {
-                const newStream = await requestCameraStream(nextFacing);
-                const newVideoTrack = newStream.getVideoTracks()[0] || null;
-                const newAudioTrack = newStream.getAudioTracks()[0] || null;
-
-                if (!newVideoTrack) {
-                    newStream.getTracks().forEach(t => t.stop());
-                    return;
-                }
-
-                facingMode = nextFacing;
-                updatePreviewMirror();
-
-                const preview = document.getElementById("camera-preview");
-
-                if (isRecording && mediaRecorder && mediaRecorder.state !== "inactive" && streamRef) {
-                    const oldVideoTrack = streamRef.getVideoTracks()[0];
-                    if (oldVideoTrack) {
-                        streamRef.removeTrack(oldVideoTrack);
-                        oldVideoTrack.stop();
-                    }
-                    streamRef.addTrack(newVideoTrack);
-
-                    // إيقاف أي مسارات صوتية إضافية غير مستخدمة
-                    newStream.getAudioTracks().forEach(t => t.stop());
-
-                    preview.srcObject = streamRef;
-                    await preview.play().catch(() => {});
-                } else {
-                    stopCurrentStream();
-                    streamRef = newStream;
-                    videoStreamTrack = newVideoTrack;
-                    audioStreamTrack = newAudioTrack;
-                    preview.srcObject = streamRef;
-                    await preview.play().catch(() => {});
-                }
-            } catch (_) {
-                alert("تعذر تبديل الكاميرا على هذا الجهاز أو المتصفح.");
-            }
-        }
-
-        function createRecorderFromStream(stream) {
-            const mimeTypes = [
+        function buildRecorder(stream) {
+            const candidates = [
                 "video/webm;codecs=vp9,opus",
                 "video/webm;codecs=vp8,opus",
                 "video/webm",
                 "video/mp4"
             ];
-            let selectedMime = "";
+            let chosenMime = "";
             if (window.MediaRecorder && typeof MediaRecorder.isTypeSupported === "function") {
-                selectedMime = mimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || "";
+                chosenMime = candidates.find(t => MediaRecorder.isTypeSupported(t)) || "";
             }
 
-            const recorder = selectedMime
-                ? new MediaRecorder(stream, { mimeType: selectedMime })
+            const recorder = chosenMime
+                ? new MediaRecorder(stream, { mimeType: chosenMime })
                 : new MediaRecorder(stream);
 
-            recordedChunks = [];
-            recorder.ondataavailable = (e) => {
-                if (e.data && e.data.size > 0) {
-                    recordedChunks.push(e.data);
+            recorder.ondataavailable = (event) => {
+                if (event.data && event.data.size > 0) {
+                    recordedChunks.push(event.data);
                 }
             };
 
             recorder.onstop = () => {
-                const outputType = recorder.mimeType || "video/webm";
-                const blob = new Blob(recordedChunks, { type: outputType });
+                if (!finishAfterStop) return;
+                finishAfterStop = false;
+
+                const blobType = recorder.mimeType || "video/webm";
+                const blob = new Blob(recordedChunks, { type: blobType });
                 const reader = new FileReader();
 
                 reader.onloadend = () => {
                     try {
                         sessionStorage.setItem("capturedVideo", reader.result);
                     } catch (_) {}
-                    stopCurrentStream();
+                    stopStream(streamRef);
+                    streamRef = null;
                     window.location.href = "vvv.html";
                 };
                 reader.readAsDataURL(blob);
@@ -427,21 +354,69 @@
             return recorder;
         }
 
+        async function initCamera() {
+            try {
+                const stream = await getStreamForFacing(facingMode);
+                stopStream(streamRef);
+                streamRef = stream;
+                attachPreviewStream(streamRef);
+            } catch (_) {}
+        }
+
+        // قلب الكاميرا مباشرة بين الخلفية والأمامية عند الضغط على الزر
+        async function flipCamera() {
+            if (isFlipping) return;
+            isFlipping = true;
+
+            const targetMode = facingMode === "user" ? "environment" : "user";
+
+            try {
+                const nextStream = await getStreamForFacing(targetMode);
+
+                // إيقاف المسجل الحالي مؤقتاً دون إنهاء الجلسة النهائية
+                if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                    finishAfterStop = false;
+                    const prevRecorder = mediaRecorder;
+                    mediaRecorder = null;
+                    await new Promise((resolve) => {
+                        prevRecorder.addEventListener("stop", resolve, { once: true });
+                        prevRecorder.stop();
+                    });
+                }
+
+                // إيقاف البث القديم وتفعيل البث الجديد بالكاميرا المقلوبة
+                stopStream(streamRef);
+                streamRef = nextStream;
+                facingMode = targetMode;
+                attachPreviewStream(streamRef);
+
+                // إذا كان التسجيل مفعلاً، استئناف التسجيل من الكاميرا الجديدة بنفس المصفوفة recordedChunks
+                if (isRecording) {
+                    finishAfterStop = true;
+                    mediaRecorder = buildRecorder(streamRef);
+                    mediaRecorder.start(250);
+                }
+            } catch (_) {
+                alert("لم يتمكن الجهاز من التبديل إلى الكاميرا الأخرى.");
+            } finally {
+                isFlipping = false;
+            }
+        }
+
         async function handleRecord() {
             if (!isRecording) {
                 try {
-                    updatePreviewMirror();
-                    const hasActiveVideo = streamRef && streamRef.getVideoTracks().some(t => t.readyState === "live");
-                    if (!hasActiveVideo) {
-                        const stream = await requestCameraStream(facingMode);
-                        stopCurrentStream();
+                    const hasLiveTrack = streamRef && streamRef.getVideoTracks().some(t => t.readyState === "live");
+                    if (!hasLiveTrack) {
+                        const stream = await getStreamForFacing(facingMode);
+                        stopStream(streamRef);
                         streamRef = stream;
-                        const preview = document.getElementById("camera-preview");
-                        preview.srcObject = streamRef;
-                        await preview.play().catch(() => {});
+                        attachPreviewStream(streamRef);
                     }
 
-                    mediaRecorder = createRecorderFromStream(streamRef);
+                    recordedChunks = [];
+                    finishAfterStop = true;
+                    mediaRecorder = buildRecorder(streamRef);
                     mediaRecorder.start(250);
 
                     document.getElementById("rec").classList.add("recording-state");
@@ -454,10 +429,12 @@
                 isRecording = false;
                 document.getElementById("rec").classList.remove("recording-state");
                 document.getElementById("pause").style.display = "none";
+
                 if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                    finishAfterStop = true;
                     mediaRecorder.stop();
                 } else {
-                    stopCurrentStream();
+                    stopStream(streamRef);
                     window.location.href = "vvv.html";
                 }
             }
@@ -499,11 +476,11 @@
         }
 
         window.addEventListener("DOMContentLoaded", () => {
-            initCameraPreview();
+            initCamera();
         });
 
         window.addEventListener("beforeunload", () => {
-            stopCurrentStream();
+            stopStream(streamRef);
         });
     </script>
 </body>
