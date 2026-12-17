@@ -6,107 +6,10 @@
     <title>إنشاء - Orange Design</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-    <script>
-        (function fixWrongIndexTarget() {
-            const HOME_PAGE = "index.html";
-
-            function normalizeTarget(url) {
-                if (typeof url !== "string" || !url) return url;
-                if (/inndex(\.html)?/i.test(url)) {
-                    return url.replace(/inndex(\.html)?/gi, "index.html");
-                }
-                return url;
-            }
-
-            // 1. اعتراض دوال التنقل القياسية على window.location
-            const origAssign = window.location.assign.bind(window.location);
-            const origReplace = window.location.replace.bind(window.location);
-
-            try {
-                Object.defineProperty(window.location, "assign", {
-                    configurable: true,
-                    value: function (url) {
-                        return origAssign(normalizeTarget(url));
-                    }
-                });
-            } catch (_) {}
-
-            try {
-                Object.defineProperty(window.location, "replace", {
-                    configurable: true,
-                    value: function (url) {
-                        return origReplace(normalizeTarget(url));
-                    }
-                });
-            } catch (_) {}
-
-            // 2. تصحيح أي رابط أو عنصر يحاول الذهاب إلى inndex عند النقر
-            document.addEventListener("click", function (event) {
-                const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
-                if (anchor) {
-                    const href = anchor.getAttribute("href") || "";
-                    if (/inndex(\.html)?/i.test(href)) {
-                        anchor.setAttribute("href", normalizeTarget(href));
-                    }
-                }
-            }, true);
-
-            // 3. مراقب فوري لأي وسم <a> يضاف أو يتغير رابطه داخل الصفحة
-            const observer = new MutationObserver(function (mutations) {
-                for (const m of mutations) {
-                    if (m.type === "attributes" && m.attributeName === "href" && m.target.tagName === "A") {
-                        const val = m.target.getAttribute("href") || "";
-                        if (/inndex(\.html)?/i.test(val)) {
-                            m.target.setAttribute("href", normalizeTarget(val));
-                        }
-                    } else if (m.type === "childList") {
-                        m.addedNodes.forEach(function (node) {
-                            if (node && node.nodeType === 1) {
-                                if (node.tagName === "A") {
-                                    const val = node.getAttribute("href") || "";
-                                    if (/inndex(\.html)?/i.test(val)) {
-                                        node.setAttribute("href", normalizeTarget(val));
-                                    }
-                                }
-                                if (node.querySelectorAll) {
-                                    node.querySelectorAll("a[href]").forEach(function (a) {
-                                        const val = a.getAttribute("href") || "";
-                                        if (/inndex(\.html)?/i.test(val)) {
-                                            a.setAttribute("href", normalizeTarget(val));
-                                        }
-                                    });
-                                }
-                            }
-                        });
-                    }
-                }
-            });
-
-            document.addEventListener("DOMContentLoaded", function () {
-                document.querySelectorAll("a[href]").forEach(function (a) {
-                    const val = a.getAttribute("href") || "";
-                    if (/inndex(\.html)?/i.test(val)) {
-                        a.setAttribute("href", normalizeTarget(val));
-                    }
-                });
-                observer.observe(document.documentElement, {
-                    childList: true,
-                    subtree: true,
-                    attributes: true,
-                    attributeFilter: ["href"]
-                });
-            });
-
-            window.goToHomePage = function goToHomePage() {
-                window.location.href = HOME_PAGE;
-            };
-        })();
-    </script>
-
     <!-- Supabase SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     
-    <!-- Firebase SDKs (خوادم جوجل الخارجية للتخزين والتحليلات) -->
+    <!-- Firebase SDKs -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics-compat.js"></script>
@@ -223,7 +126,7 @@
 <body>
 
     <div class="sidebar">
-        <a href="index.html" onclick="window.location.href='index.html'; return false;"><i class="fas fa-home"></i></a>
+        <a href="/index.html" id="homeNavBtn" title="الرئيسية"><i class="fas fa-home"></i></a>
         <a href="profile2.html"><i class="fas fa-user-circle profile-icon"></i></a>
         <a href="bell2.html"><i class="fas fa-bell"></i></a>
         <a href="create2.html"><div class="create-icon-container"><i class="fas fa-external-link-alt"></i></div></a>
@@ -303,6 +206,19 @@
     </div>
 
     <script>
+        // تأمين زر علامة البيت للانتقال المباشر إلى /index.html ومنع أي تحويل لـ inndex
+        document.addEventListener("DOMContentLoaded", function () {
+            const homeBtn = document.getElementById("homeNavBtn");
+            if (homeBtn) {
+                homeBtn.setAttribute("href", "/index.html");
+                homeBtn.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    window.location.replace("/index.html");
+                }, true);
+            }
+        });
+
         // 1. إعدادات Supabase
         const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
@@ -505,7 +421,7 @@
                         progressText.innerText = 'تم النشر بنجاح!';
 
                         setTimeout(() => {
-                            window.goToHomePage();
+                            window.location.replace("/index.html");
                         }, 600);
                     }
                 );
