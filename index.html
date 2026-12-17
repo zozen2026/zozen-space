@@ -129,6 +129,8 @@
             flex-direction: column;
             transition: transform 0.3s, border-bottom 0.3s;
             cursor: pointer;
+            position: relative;
+            z-index: 1;
         }
         .video-card:hover {
             transform: translateY(-5px);
@@ -163,12 +165,14 @@
             border-radius: 6px;
             direction: ltr;
             letter-spacing: 0.3px;
+            pointer-events: none;
         }
 
         .video-info-area {
             padding: 14px 16px;
             flex-grow: 1;
             text-align: right;
+            pointer-events: none;
         }
 
         .video-title {
@@ -178,6 +182,7 @@
             display: block;
             font-size: 1.05rem;
             transition: color 0.2s;
+            pointer-events: none;
         }
         .video-card:hover .video-title {
             color: var(--accent-color);
@@ -189,6 +194,7 @@
             display: flex;
             align-items: center;
             gap: 6px;
+            pointer-events: none;
         }
 
         .profile-fixed-btn {
@@ -277,6 +283,8 @@
         const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
         const SESSION_STORAGE_KEY = "zozen_home_session";
+        const VISUAL_VAULT_DB = "ZozenVideoVault_v1";
+        const VISUAL_VAULT_STORE = "visual_media";
 
         let supabaseClient = null;
         if (window.supabase) {
@@ -292,15 +300,45 @@
 
         const isSafeMediaUrl = (url = '') => /^(https?:\/\/|blob:|data:video\/|data:image\/|\.{0,2}\/)/i.test(String(url).trim());
 
+        function openVisualVaultDb() {
+            return new Promise((resolve) => {
+                if (!window.indexedDB) {
+                    resolve(null);
+                    return;
+                }
+                const req = indexedDB.open(VISUAL_VAULT_DB, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(VISUAL_VAULT_STORE)) {
+                        db.createObjectStore(VISUAL_VAULT_STORE, { keyPath: "mediaRef" });
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(null);
+            });
+        }
+
+        async function getVaultMediaByRef(mediaRef) {
+            if (!mediaRef) return "";
+            const db = await openVisualVaultDb();
+            if (!db) return "";
+            return new Promise((resolve) => {
+                const tx = db.transaction(VISUAL_VAULT_STORE, "readonly");
+                const req = tx.objectStore(VISUAL_VAULT_STORE).get(mediaRef);
+                req.onsuccess = () => resolve(req.result?.mediaData || "");
+                req.onerror = () => resolve("");
+            });
+        }
+
         function formatDuration(rawDuration) {
             if (typeof rawDuration === 'string' && rawDuration.trim()) {
                 return rawDuration.trim();
             }
             const totalSeconds = Number(rawDuration);
             if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) {
-                return "0:00";
+                return "0:01";
             }
-            const rounded = Math.floor(totalSeconds);
+            const rounded = Math.max(1, Math.round(totalSeconds));
             const hours = Math.floor(rounded / 3600);
             const minutes = Math.floor((rounded % 3600) / 60);
             const seconds = rounded % 60;
@@ -465,10 +503,43 @@
 
                 if (vid.readyState >= 1) {
                     updateTime();
-                } else {
-                    vid.addEventListener('loadedmetadata', updateTime, { once: true });
                 }
+
+                ['loadedmetadata', 'loadeddata', 'canplay', 'durationchange'].forEach(evtName => {
+                    vid.addEventListener(evtName, updateTime);
+                });
+
+                vid.addEventListener('error', () => {
+                    if (!labelEl.textContent || labelEl.textContent === "0:00") {
+                        labelEl.textContent = "0:01";
+                    }
+                }, { once: true });
             });
+        }
+
+        function bindCardClickEvents() {
+            const grid = document.getElementById('mainGrid');
+            const cards = grid.querySelectorAll('.video-card');
+            cards.forEach(card => {
+                card.addEventListener('click', () => {
+                    const idx = Number(card.getAttribute('data-video-index')) || 0;
+                    const vidId = card.getAttribute('data-video-id') || '';
+                    selectVideo(idx, vidId);
+                });
+            });
+        }
+
+        async function hydrateVaultThumbnails(grid) {
+            const vaultVideos = grid.querySelectorAll('video[data-media-ref]');
+            for (const vid of vaultVideos) {
+                const ref = vid.getAttribute('data-media-ref');
+                if (!ref) continue;
+                const vaultSrc = await getVaultMediaByRef(ref);
+                if (vaultSrc && isSafeMediaUrl(vaultSrc)) {
+                    vid.src = vaultSrc;
+                    vid.load();
+                }
+            }
         }
 
         function renderVideosGrid(scoredPosts) {
@@ -482,20 +553,21 @@
                 const idxVal = post.originalIndex !== undefined ? post.originalIndex : i;
                 const safeTitle = escapeHtml(post.title || 'Untitled');
                 const safeAuthor = escapeHtml(post.author || 'User');
-                const safeId = escapeHtml(post.id);
+                const safeId = escapeHtml(post.id ?? i);
+                const safeMediaRef = escapeHtml(post.mediaRef || post.media_ref || '');
                 const durationId = `dur_${i}_${String(post.id ?? i).replace(/[^a-zA-Z0-9_-]/g, '')}`;
                 const initialDuration = escapeHtml(formatDuration(post.duration));
 
-                const thumbSource = post.thumbnail || post.poster || post.url || '';
+                const thumbSource = post.thumbnail || post.poster || post.url || post.video_url || '';
                 const safeThumb = isSafeMediaUrl(thumbSource) ? escapeHtml(thumbSource) : '';
                 const isImageThumb = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(thumbSource) || /^data:image\//i.test(thumbSource);
 
                 const mediaTag = isImageThumb
                     ? `<img class="video-thumb" src="${safeThumb}" alt="${safeTitle}" loading="lazy">`
-                    : `<video class="video-thumb" src="${safeThumb}" preload="metadata" muted playsinline data-duration-target="${durationId}"></video>`;
+                    : `<video class="video-thumb" src="${safeThumb}" data-media-ref="${safeMediaRef}" preload="metadata" muted playsinline data-duration-target="${durationId}"></video>`;
 
                 htmlContent += `
-                    <div class="video-card" onclick="selectVideo(${Number(idxVal) || 0}, '${safeId}')">
+                    <div class="video-card" data-video-index="${Number(idxVal) || 0}" data-video-id="${safeId}">
                         <div class="thumb-wrapper">
                             ${mediaTag}
                             <span class="video-duration-label" id="${durationId}">${initialDuration}</span>
@@ -523,7 +595,9 @@
             }
 
             grid.innerHTML = htmlContent;
+            bindCardClickEvents();
             attachDurationListeners();
+            hydrateVaultThumbnails(grid);
         }
 
         window.addEventListener("DOMContentLoaded", async () => {
@@ -562,12 +636,28 @@
         async function loadAndProcessVideosFromCloud() {
             const grid = document.getElementById('mainGrid');
             let posts = [];
+            const localPosts = JSON.parse(localStorage.getItem('all_published_videos') || '[]');
 
             if (supabaseClient) {
                 try {
                     let { data, error } = await supabaseClient.from('videos').select('*');
                     if (!error && data && data.length > 0) {
-                        posts = data;
+                        posts = data.map((row, idx) => {
+                            const matchedLocal = Array.isArray(localPosts)
+                                ? localPosts.find(lp =>
+                                    (row.media_ref && lp.mediaRef && String(row.media_ref) === String(lp.mediaRef)) ||
+                                    (row.title && lp.title && String(row.title) === String(lp.title) && String(row.author || '') === String(lp.author || ''))
+                                  )
+                                : null;
+                            return {
+                                ...matchedLocal,
+                                ...row,
+                                id: row.id ?? matchedLocal?.id ?? idx,
+                                mediaRef: row.media_ref || matchedLocal?.mediaRef || '',
+                                url: row.url || row.video_url || matchedLocal?.url || '',
+                                originalIndex: idx
+                            };
+                        });
                     }
                 } catch (e) {
                     console.log("Supabase fetch fallback to localStorage");
@@ -575,12 +665,13 @@
             }
 
             if (posts.length === 0) {
-                let rawPosts = JSON.parse(localStorage.getItem('all_published_videos') || '[]');
+                let rawPosts = Array.isArray(localPosts) ? localPosts : [];
                 posts = rawPosts.map((post, idx) => ({
-                    id: post.id || idx,
+                    id: post.id ?? idx,
                     title: post.title || "Untitled",
                     author: post.author || "User",
-                    url: post.url,
+                    url: post.url || post.video_url || '',
+                    mediaRef: post.mediaRef || post.media_ref || '',
                     thumbnail: post.thumbnail || post.poster || '',
                     duration: post.duration || '',
                     views: post.views !== undefined ? post.views : Math.floor(Math.random() * 120),
@@ -632,17 +723,31 @@
             renderVideosGrid(scoredPosts);
         }
 
-        function selectVideo(index, videoId) {
-            const globalPosts = JSON.parse(localStorage.getItem('all_published_videos')) || [];
+        async function selectVideo(index, videoId) {
+            const globalPosts = JSON.parse(localStorage.getItem('all_published_videos') || '[]');
             const chosenVideo =
-                globalPosts[index] ||
-                globalPosts.find(p => String(p.id) === String(videoId)) ||
                 displayedVideos.find(p => String(p.id) === String(videoId)) ||
-                displayedVideos[index];
+                globalPosts.find(p => String(p.id) === String(videoId)) ||
+                displayedVideos[index] ||
+                globalPosts[index] ||
+                { id: videoId || index, title: 'مقطع Zozen', author: 'User' };
 
-            if (chosenVideo) {
-                localStorage.setItem('selectedVideo', JSON.stringify(chosenVideo));
-                saveHomeSession({ selectedVideoId: chosenVideo.id || videoId });
+            const ref = chosenVideo.mediaRef || chosenVideo.media_ref || '';
+            const vaultUrl = ref ? await getVaultMediaByRef(ref) : '';
+            const payloadToStore = {
+                ...chosenVideo,
+                url: vaultUrl || chosenVideo.url || chosenVideo.video_url || '',
+                mediaRef: ref
+            };
+
+            try {
+                localStorage.setItem('selectedVideo', JSON.stringify(payloadToStore));
+                saveHomeSession({ selectedVideoId: payloadToStore.id || videoId });
+            } catch (_) {
+                localStorage.setItem('selectedVideo', JSON.stringify({
+                    ...chosenVideo,
+                    mediaRef: ref
+                }));
             }
 
             const targetPlayer = hasActiveAccount() ? 'v2.html' : 'v.html';
