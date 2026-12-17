@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>منصة Zozen - مشغل الفيديو السحابي</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     
@@ -31,9 +32,10 @@
     </script>
 
     <style>
+        * { box-sizing: border-box; }
         body { margin: 0; padding: 0; background-color: #F4EAE1; font-family: 'Segoe UI', sans-serif; overflow-x: hidden; }
         .sidebar { position: fixed; right: 0; top: 0; height: 100%; width: 80px; background: white; display: flex; flex-direction: column; align-items: center; padding-top: 30px; z-index: 2000; box-shadow: -2px 0 10px rgba(0,0,0,0.1); }
-        .sidebar a { margin-bottom: 35px; color: rgb(255, 136, 0); font-size: 26px; text-decoration: none; transition: 0.3s; }
+        .sidebar a { margin-bottom: 35px; color: rgb(255, 136, 0); font-size: 26px; text-decoration: none; transition: 0.3s; display: flex; align-items: center; justify-content: center; }
         .sidebar a:hover { transform: scale(1.2); color: #ffe0b2; }
         .header-top { position: fixed; top: 0; left: 0; right: 80px; height: 80px; background: white; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
         .player-container { display: flex; gap: 25px; padding: 110px 40px 40px 110px; margin-right: 80px; direction: rtl; }
@@ -41,26 +43,26 @@
         .suggestion-title { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 5px; border-bottom: 2px solid orange; padding-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
         .suggested-card { background: white; border-radius: 10px; overflow: hidden; display: flex; gap: 10px; padding: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); cursor: pointer; transition: 0.3s; border-right: 3px solid transparent; }
         .suggested-card:hover { transform: scale(1.02); border-right: 3px solid orange; }
-        .suggested-thumb { width: 120px; aspect-ratio: 16/9; background: #000; object-fit: cover; border-radius: 5px; }
+        .suggested-thumb { width: 120px; aspect-ratio: 16/9; background: #000; object-fit: cover; border-radius: 5px; flex-shrink: 0; }
         .suggested-info { display: flex; flex-direction: column; justify-content: center; flex-grow: 1; overflow: hidden; }
         .suggested-video-title { font-weight: bold; font-size: 14px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .suggested-meta { font-size: 12px; color: orange; margin-top: 5px; }
-        .main-player-area { flex-grow: 1; display: flex; flex-direction: column; gap: 20px; }
+        .main-player-area { flex-grow: 1; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
         
         .video-box { background: transparent; padding: 0; border-radius: 0; box-shadow: none; }
-        .main-video { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 12px; object-fit: contain; border: none; outline: none; }
+        .main-video { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 12px; object-fit: contain; border: none; outline: none; display: block; }
         
         .video-details { margin-top: 15px; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); display: flex; flex-direction: column; gap: 10px; }
-        .details-header { display: flex; justify-content: space-between; align-items: flex-start; }
-        .title-and-views { display: flex; flex-direction: column; gap: 5px; }
-        .video-title { font-size: 22px; font-weight: bold; color: #333; }
+        .details-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+        .title-and-views { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+        .video-title { font-size: 22px; font-weight: bold; color: #333; word-break: break-word; }
         .views-count-text { font-size: 14px; color: #000000; font-weight: 600; }
-        .like-btn { cursor: pointer; font-size: 22px; color: #ccc; transition: 0.2s; display: flex; align-items: center; gap: 8px; font-weight: bold; user-select: none; }
+        .like-btn { cursor: pointer; font-size: 22px; color: #ccc; transition: 0.2s; display: flex; align-items: center; gap: 8px; font-weight: bold; user-select: none; flex-shrink: 0; }
         .like-btn.liked { color: orange; }
         .like-btn:hover { transform: scale(1.1); }
         .account-info { display: flex; align-items: center; gap: 15px; padding-top: 15px; border-top: 1px solid #eee; margin-top: 5px; }
         .account-link { display: flex; align-items: center; gap: 15px; text-decoration: none; cursor: pointer; }
-        .account-img { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; border: 2px solid orange; background: #ccc; }
+        .account-img { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; border: 2px solid orange; background: #ccc; flex-shrink: 0; }
         .account-text { display: flex; flex-direction: column; }
         .user-name { font-weight: bold; color: orange; font-size: 16px; }
         .account-name { color: #777; font-size: 13px; margin-top: 2px; }
@@ -68,18 +70,124 @@
         .comments-title { font-size: 18px; font-weight: bold; margin-bottom: 15px; color: #333; }
         .comment-input-box { display: flex; flex-direction: column; gap: 8px; margin-bottom: 25px; }
         .input-row { display: flex; gap: 15px; align-items: center; }
-        .comment-input { flex-grow: 1; padding: 12px 20px; border: 2px solid #eee; border-radius: 25px; font-family: inherit; font-size: 14px; outline: none; transition: 0.3s; }
+        .comment-input { flex-grow: 1; min-width: 0; padding: 12px 20px; border: 2px solid #eee; border-radius: 25px; font-family: inherit; font-size: 14px; outline: none; transition: 0.3s; }
         .comment-input:focus { border-color: orange; }
-        .comment-submit-btn { background: orange; color: white; border: none; padding: 12px 25px; border-radius: 25px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .comment-submit-btn { background: orange; color: white; border: none; padding: 12px 25px; border-radius: 25px; cursor: pointer; font-weight: bold; transition: 0.3s; flex-shrink: 0; }
         .comment-submit-btn:hover { background: rgb(255, 115, 0); }
         .comment-error-msg { color: #d32f2f; font-size: 13px; font-weight: bold; display: none; padding-right: 15px; }
         .comments-list { display: flex; flex-direction: column; gap: 15px; max-height: 400px; overflow-y: auto; padding-left: 5px; }
         .comment-card { background: #fafafa; border-right: 4px solid orange; padding: 15px; border-radius: 8px; display: flex; gap: 12px; align-items: flex-start; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
-        .comment-user-img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; cursor: pointer; border: 1px solid orange; }
-        .comment-content { display: flex; flex-direction: column; gap: 5px; flex-grow: 1; }
+        .comment-user-img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; cursor: pointer; border: 1px solid orange; flex-shrink: 0; }
+        .comment-content { display: flex; flex-direction: column; gap: 5px; flex-grow: 1; min-width: 0; }
         .comment-user-meta { font-size: 13px; font-weight: bold; color: orange; cursor: pointer; }
         .comment-user-meta span { color: #999; font-size: 11px; font-weight: normal; margin-right: 5px; }
-        .comment-text-body { font-size: 14px; color: #444; line-height: 1.4; }
+        .comment-text-body { font-size: 14px; color: #444; line-height: 1.4; word-break: break-word; }
+
+        @media (max-width: 992px) {
+            .player-container {
+                flex-direction: column;
+                padding: 100px 20px 90px 20px;
+                margin-right: 80px;
+            }
+            .suggestions-sidebar {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                top: auto;
+                bottom: 0;
+                right: 0;
+                left: 0;
+                width: 100%;
+                height: 65px;
+                flex-direction: row;
+                justify-content: space-around;
+                padding-top: 0;
+                box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            }
+            .sidebar a {
+                margin-bottom: 0;
+                font-size: 22px;
+            }
+            .header-top {
+                right: 0;
+                height: 65px;
+                padding: 0 16px;
+            }
+            .player-container {
+                flex-direction: column;
+                gap: 14px;
+                padding: 65px 0 88px 0;
+                margin: 0;
+                width: 100%;
+            }
+            .main-player-area {
+                gap: 14px;
+                width: 100%;
+            }
+            .video-box {
+                width: 100%;
+            }
+            .main-video {
+                width: 100%;
+                aspect-ratio: 16 / 10;
+                border-radius: 0;
+            }
+            .video-details {
+                margin-top: 10px;
+                padding: 16px 14px;
+                border-radius: 0;
+            }
+            .video-title {
+                font-size: 18px;
+            }
+            .like-btn {
+                font-size: 19px;
+            }
+            .account-img {
+                width: 42px;
+                height: 42px;
+            }
+            .user-name {
+                font-size: 15px;
+            }
+            .comments-section {
+                padding: 16px 14px;
+                border-radius: 0;
+            }
+            .input-row {
+                gap: 8px;
+            }
+            .comment-input {
+                padding: 10px 14px;
+                font-size: 13px;
+            }
+            .comment-submit-btn {
+                padding: 10px 16px;
+                font-size: 13px;
+            }
+            .comment-card {
+                padding: 12px;
+                gap: 10px;
+            }
+            .comment-user-img {
+                width: 34px;
+                height: 34px;
+            }
+            .suggestions-sidebar {
+                width: 100%;
+                gap: 12px;
+                padding: 0 12px;
+            }
+            .suggestion-title {
+                font-size: 16px;
+            }
+            .suggested-thumb {
+                width: 104px;
+            }
+        }
     </style>
 </head>
 <body>
