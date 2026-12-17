@@ -264,15 +264,19 @@
         let isHidden = false;
         let isFlipping = false;
         let finishAfterStop = false;
-        let facingMode = "user"; // "user" = أمامية، "environment" = خلفية
+        let facingMode = "user";
+        let currentDeviceId = "";
         let mediaRecorder = null;
         let recordedChunks = [];
         let streamRef = null;
 
-        function syncMirrorClass() {
+        function syncMirrorClass(label = "") {
             const preview = document.getElementById("camera-preview");
             if (!preview) return;
-            preview.classList.toggle("mirrored", facingMode === "user");
+            const lower = String(label).toLowerCase();
+            const isBackByLabel = /back|rear|environment|خلفي|خلفية/.test(lower);
+            const shouldMirror = isBackByLabel ? false : (facingMode === "user");
+            preview.classList.toggle("mirrored", shouldMirror);
         }
 
         function stopStream(stream) {
@@ -284,18 +288,31 @@
             });
         }
 
+        async function getVideoDevices() {
+            if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") {
+                return [];
+            }
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            return devices.filter(d => d.kind === "videoinput");
+        }
+
+        async function openStreamByConstraints(videoConstraint, withAudio = true) {
+            const constraints = { video: videoConstraint, audio: withAudio };
+            return await navigator.mediaDevices.getUserMedia(constraints);
+        }
+
         async function getStreamForFacing(mode) {
             const attempts = [
-                { video: { facingMode: { exact: mode } }, audio: true },
-                { video: { facingMode: mode }, audio: true },
-                { video: { facingMode: { exact: mode } }, audio: false },
-                { video: { facingMode: mode }, audio: false }
+                () => openStreamByConstraints({ facingMode: { exact: mode } }, true),
+                () => openStreamByConstraints({ facingMode: mode }, true),
+                () => openStreamByConstraints({ facingMode: { exact: mode } }, false),
+                () => openStreamByConstraints({ facingMode: mode }, false)
             ];
 
             let lastErr = null;
-            for (const constraints of attempts) {
+            for (const run of attempts) {
                 try {
-                    return await navigator.mediaDevices.getUserMedia(constraints);
+                    return await run();
                 } catch (err) {
                     lastErr = err;
                 }
@@ -303,10 +320,62 @@
             throw lastErr || new Error("تعذر فتح الكاميرا");
         }
 
-        function attachPreviewStream(stream) {
+        async function getNextCameraStream() {
+            const targetMode = facingMode === "user" ? "environment" : "user";
+
+            try {
+                const stream = await getStreamForFacing(targetMode);
+                const track = stream.getVideoTracks()[0];
+                const settings = track && typeof track.getSettings === "function" ? track.getSettings() : {};
+                return {
+                    stream,
+                    nextMode: targetMode,
+                    deviceId: settings.deviceId || "",
+                    label: (track && track.label) || ""
+                };
+            } catch (_) {
+                const videoInputs = await getVideoDevices();
+                if (videoInputs.length < 2) {
+                    throw new Error("SINGLE_CAMERA");
+                }
+
+                const activeTrack = streamRef && streamRef.getVideoTracks()[0];
+                const activeId = (activeTrack && activeTrack.getSettings && activeTrack.getSettings().deviceId) || currentDeviceId;
+
+                const alternative =
+                    videoInputs.find(cam => cam.deviceId && cam.deviceId !== activeId) ||
+                    videoInputs[0];
+
+                if (!alternative || !alternative.deviceId) {
+                    throw new Error("NO_ALT_CAMERA");
+                }
+
+                const altAttempts = [
+                    () => openStreamByConstraints({ deviceId: { exact: alternative.deviceId } }, true),
+                    () => openStreamByConstraints({ deviceId: { exact: alternative.deviceId } }, false)
+                ];
+
+                for (const run of altAttempts) {
+                    try {
+                        const stream = await run();
+                        const isBack = /back|rear|environment|خلفي|خلفية/i.test(alternative.label || "");
+                        return {
+                            stream,
+                            nextMode: isBack ? "environment" : (facingMode === "user" ? "environment" : "user"),
+                            deviceId: alternative.deviceId,
+                            label: alternative.label || ""
+                        };
+                    } catch (_) {}
+                }
+
+                throw new Error("SWITCH_FAILED");
+            }
+        }
+
+        function attachPreviewStream(stream, label = "") {
             const preview = document.getElementById("camera-preview");
             preview.srcObject = stream;
-            syncMirrorClass();
+            syncMirrorClass(label);
             preview.play().catch(() => {});
         }
 
@@ -359,21 +428,20 @@
                 const stream = await getStreamForFacing(facingMode);
                 stopStream(streamRef);
                 streamRef = stream;
-                attachPreviewStream(streamRef);
+                const track = stream.getVideoTracks()[0];
+                const settings = track && typeof track.getSettings === "function" ? track.getSettings() : {};
+                currentDeviceId = settings.deviceId || "";
+                attachPreviewStream(streamRef, (track && track.label) || "");
             } catch (_) {}
         }
 
-        // قلب الكاميرا مباشرة بين الخلفية والأمامية عند الضغط على الزر
         async function flipCamera() {
             if (isFlipping) return;
             isFlipping = true;
 
-            const targetMode = facingMode === "user" ? "environment" : "user";
-
             try {
-                const nextStream = await getStreamForFacing(targetMode);
+                const { stream: nextStream, nextMode, deviceId, label } = await getNextCameraStream();
 
-                // إيقاف المسجل الحالي مؤقتاً دون إنهاء الجلسة النهائية
                 if (mediaRecorder && mediaRecorder.state !== "inactive") {
                     finishAfterStop = false;
                     const prevRecorder = mediaRecorder;
@@ -384,20 +452,23 @@
                     });
                 }
 
-                // إيقاف البث القديم وتفعيل البث الجديد بالكاميرا المقلوبة
                 stopStream(streamRef);
                 streamRef = nextStream;
-                facingMode = targetMode;
-                attachPreviewStream(streamRef);
+                facingMode = nextMode;
+                currentDeviceId = deviceId;
+                attachPreviewStream(streamRef, label);
 
-                // إذا كان التسجيل مفعلاً، استئناف التسجيل من الكاميرا الجديدة بنفس المصفوفة recordedChunks
                 if (isRecording) {
                     finishAfterStop = true;
                     mediaRecorder = buildRecorder(streamRef);
                     mediaRecorder.start(250);
                 }
-            } catch (_) {
-                alert("لم يتمكن الجهاز من التبديل إلى الكاميرا الأخرى.");
+            } catch (err) {
+                if (err && err.message === "SINGLE_CAMERA") {
+                    alert("هذا الجهاز لا يحتوي على كاميرا أخرى متاحة للتبديل.");
+                } else {
+                    alert("تعذر فتح الكاميرا الأخرى؛ تأكد من منح المتصفح إذن الوصول للكاميرا ومن إغلاق أي تطبيق آخر يستخدمها.");
+                }
             } finally {
                 isFlipping = false;
             }
@@ -411,7 +482,8 @@
                         const stream = await getStreamForFacing(facingMode);
                         stopStream(streamRef);
                         streamRef = stream;
-                        attachPreviewStream(streamRef);
+                        const track = stream.getVideoTracks()[0];
+                        attachPreviewStream(streamRef, (track && track.label) || "");
                     }
 
                     recordedChunks = [];
