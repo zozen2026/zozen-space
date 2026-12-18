@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Zozen</title>
 
     <!-- PWA / Manifest Links -->
@@ -264,10 +264,35 @@
         .lang-ar { direction: rtl; color: #555; }
         .lang-ru { direction: ltr; color: #666; }
 
+        /* Footer & Transparent Watermark */
+        .zozen-footer {
+            opacity: 0.65;
+            text-align: center;
+            padding: 16px calc(16px + env(safe-area-inset-bottom, 0px)) 42px;
+            padding-right: 100px;
+            font-size: 13px;
+            color: #4b5563;
+            direction: ltr;
+        }
+
+        .zozen-watermark {
+            position: fixed;
+            bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+            inset-inline: 0;
+            text-align: center;
+            font-size: 12px;
+            letter-spacing: 0.4px;
+            color: rgba(51, 51, 51, 0.35);
+            pointer-events: none;
+            user-select: none;
+            direction: ltr;
+            z-index: 3500;
+        }
+
         /* PWA Install Button */
         .pwa-install-btn {
             position: fixed;
-            bottom: 24px;
+            bottom: 36px;
             left: 24px;
             z-index: 4000;
             display: inline-flex;
@@ -308,10 +333,17 @@
             .profile-fixed-btn { width: 38px; height: 38px; }
             .profile-fixed-btn svg { width: 20px; height: 20px; }
             .search-box input { padding: 8px 36px 8px 12px; font-size: 13px; }
-            .video-grid { grid-template-columns: 1fr !important; padding: 80px 15px 100px 15px; gap: 20px; }
+            .video-grid { grid-template-columns: 1fr !important; padding: 80px 15px 40px 15px; gap: 20px; }
             .multi-lang-msg { grid-column: span 1; }
+            .zozen-footer {
+                padding: 12px 16px calc(92px + env(safe-area-inset-bottom, 0px));
+            }
+            .zozen-watermark {
+                bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+                font-size: 11px;
+            }
             .pwa-install-btn {
-                bottom: 82px;
+                bottom: calc(96px + env(safe-area-inset-bottom, 0px));
                 left: 16px;
                 padding: 10px 16px;
                 font-size: 13px;
@@ -369,6 +401,16 @@
 
     <!-- Main Video Grid -->
     <div class="video-grid" id="mainGrid"></div>
+
+    <!-- Footer Rights -->
+    <footer class="zozen-footer">
+        <span>This Zozen from Zozen Studio &copy;</span>
+    </footer>
+
+    <!-- Transparent Watermark -->
+    <div class="zozen-watermark" aria-hidden="true">
+        This Zozen from Zozen Studio &copy;
+    </div>
 
     <!-- PWA Install Button -->
     <button id="zozenInstallBtn" class="pwa-install-btn" type="button" hidden>
@@ -913,7 +955,7 @@
                 }
 
                 window.location.href = hasActiveAccount() ? 'v2.html' : 'v.html';
-            } finally {
+            } catch (_) {
                 isSelectingVideo = false;
             }
         }
@@ -957,7 +999,6 @@
                 syncVisibility();
             });
 
-            // Fallback visibility for mobile/browsers that don't fire beforeinstallprompt immediately
             window.addEventListener("load", () => {
                 setTimeout(() => {
                     if (!isInstalledApp()) {
