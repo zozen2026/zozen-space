@@ -4,9 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Home - Orange Design & Server Vector AI</title>
-    
+
+    <!-- PWA / Manifest Links -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#ff8800">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Zozen">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    
+
     <!-- Supabase Library -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -18,37 +27,38 @@
             --text-color: #333333;
             --success-color: #22c55e;
         }
-        body { 
-            margin: 0; 
-            padding: 0; 
-            background-color: var(--bg-color) !important; 
-            font-family: 'Segoe UI', sans-serif; 
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color) !important;
+            font-family: 'Segoe UI', sans-serif;
             overflow-x: hidden;
             position: relative;
             min-height: 100vh;
         }
 
-        .sidebar { 
-            position: fixed; 
-            right: 0; 
-            top: 0; 
-            height: 100%; 
-            width: 80px; 
-            background: rgb(255, 255, 255); 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            padding-top: 30px; 
+        .sidebar {
+            position: fixed;
+            right: 0;
+            top: 0;
+            height: 100%;
+            width: 80px;
+            background: rgb(255, 255, 255);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 30px;
             z-index: 2000;
             box-shadow: -2px 0 10px rgba(0,0,0,0.1);
             transition: 0.3s;
         }
-        
-        .sidebar a { 
-            margin-bottom: 35px; 
-            color: rgb(255, 136, 0); 
-            font-size: 26px; 
-            text-decoration: none; 
+
+        .sidebar a {
+            margin-bottom: 35px;
+            color: rgb(255, 136, 0);
+            font-size: 26px;
+            text-decoration: none;
             transition: 0.3s;
             display: flex;
             align-items: center;
@@ -86,21 +96,17 @@
             align-items: center;
             user-select: none;
         }
-        .zozen-brand-top .zo-part {
-            color: var(--accent-color);
-        }
-        .zozen-brand-top .zen-part {
-            color: var(--success-color);
-        }
+        .zozen-brand-top .zo-part { color: var(--accent-color); }
+        .zozen-brand-top .zen-part { color: var(--success-color); }
 
         .my-logo { width: 40px; height: 40px; object-fit: contain; }
 
         .search-box { position: relative; width: 300px; }
-        .search-box input { 
-            width: 100%; 
-            padding: 10px 45px 10px 15px; 
-            border: 2px solid orange; 
-            border-radius: 50px; 
+        .search-box input {
+            width: 100%;
+            padding: 10px 45px 10px 15px;
+            border: 2px solid orange;
+            border-radius: 50px;
             outline: none;
         }
         .search-box button {
@@ -115,19 +121,19 @@
             color: orange;
         }
 
-        .video-grid { 
-            display: grid; 
-            grid-template-columns: repeat(3, 1fr); 
-            gap: 25px; 
-            padding: 120px 100px 40px 40px; 
-            direction: rtl; 
+        .video-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            padding: 120px 100px 40px 40px;
+            direction: rtl;
         }
 
-        .video-card { 
-            background: white; 
-            border-radius: 15px; 
-            overflow: hidden; 
-            box-shadow: 0 4px 15px rgba(0,0,0,0.08); 
+        .video-card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
             border-bottom: 4px solid transparent;
             display: flex;
             flex-direction: column;
@@ -149,10 +155,10 @@
             overflow: hidden;
         }
 
-        .video-thumb { 
-            width: 100%; 
+        .video-thumb {
+            width: 100%;
             height: 100%;
-            object-fit: cover; 
+            object-fit: cover;
             display: block;
             pointer-events: none;
         }
@@ -188,10 +194,8 @@
             transition: color 0.2s;
             pointer-events: none;
         }
-        .video-card:hover .video-title {
-            color: var(--accent-color);
-        }
-        
+        .video-card:hover .video-title { color: var(--accent-color); }
+
         .card-meta {
             color: #666;
             font-size: 13px;
@@ -233,12 +237,33 @@
         .lang-ar { direction: rtl; color: #555; }
         .lang-ru { direction: ltr; color: #666; }
 
+        .install-app-btn {
+            display: none;
+            position: fixed;
+            bottom: 24px;
+            left: 24px;
+            z-index: 4000;
+            background: var(--accent-color);
+            color: #ffffff;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 50px;
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+            align-items: center;
+            gap: 8px;
+        }
+
         @media (max-width: 768px) {
             .sidebar {
                 top: auto; bottom: 0; right: 0; left: 0;
                 width: 100%; height: 65px;
                 flex-direction: row; justify-content: space-around;
                 padding-top: 0;
+                padding-bottom: env(safe-area-inset-bottom, 0px);
             }
             .sidebar a { margin-bottom: 0; font-size: 22px; }
             .header-top { right: 0; height: 65px; padding: 0 15px; left: 0; }
@@ -246,10 +271,21 @@
             .search-box { width: 170px; }
             .profile-fixed-btn { width: 44px; height: 44px; top: 10px; left: 55%; }
             .profile-fixed-btn svg { width: 24px; height: 24px; }
-            .video-grid { grid-template-columns: 1fr !important; padding: 80px 15px 85px 15px; gap: 20px; }
+            .video-grid { grid-template-columns: 1fr !important; padding: 80px 15px 100px 15px; gap: 20px; }
             .multi-lang-msg { grid-column: span 1; }
+            .install-app-btn { bottom: 82px; left: 16px; }
         }
     </style>
+    <script>
+        (function () {
+            try {
+                const savedColor = localStorage.getItem('themeBgColor');
+                if (savedColor) {
+                    document.documentElement.style.setProperty('--bg-color', savedColor);
+                }
+            } catch (_) {}
+        })();
+    </script>
 </head>
 <body>
 
@@ -283,6 +319,11 @@
 
     <div class="video-grid" id="mainGrid"></div>
 
+    <button id="installAppBtn" class="install-app-btn" type="button">
+        <i class="fas fa-download"></i>
+        <span>تثبيت التطبيق</span>
+    </button>
+
     <script>
         const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
@@ -299,6 +340,8 @@
 
         let userVector = [0, 0, 0, 0, 0];
         let displayedVideos = [];
+        let isSelectingVideo = false;
+        const activeVaultObjectUrls = new Set();
 
         const escapeHtml = (str = '') => String(str).replace(/[&<>"']/g, ch => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -308,6 +351,70 @@
 
         function resolveVideoRef(row) {
             return row?.media_ref || row?.mediaRef || row?.local_id || "";
+        }
+
+        function trackVaultObjectUrl(url) {
+            if (url && url.startsWith("blob:")) {
+                activeVaultObjectUrls.add(url);
+            }
+            return url;
+        }
+
+        function revokeVaultObjectUrls() {
+            activeVaultObjectUrls.forEach((url) => {
+                try { URL.revokeObjectURL(url); } catch (_) {}
+            });
+            activeVaultObjectUrls.clear();
+        }
+
+        window.addEventListener("pagehide", revokeVaultObjectUrls);
+
+        function saveHomeSession(extra = {}) {
+            try {
+                const existing = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || '{}');
+                const compactVideos = Array.isArray(displayedVideos)
+                    ? displayedVideos.slice(0, 30).map(v => ({
+                        id: v.id,
+                        title: v.title,
+                        author: v.author,
+                        url: v.url || v.video_url || '',
+                        video_url: v.video_url || v.url || '',
+                        mediaRef: resolveVideoRef(v),
+                        thumbnail: v.thumbnail || v.poster || '',
+                        duration: v.duration || '',
+                        views: v.views || 0,
+                        ignores: v.ignores || 0,
+                        forgiveness_used: Boolean(v.forgiveness_used),
+                        is_buried: Boolean(v.is_buried)
+                    }))
+                    : [];
+
+                const payload = {
+                    ...existing,
+                    userVector: Array.isArray(userVector) ? [...userVector] : [0, 0, 0, 0, 0],
+                    displayedVideos: compactVideos,
+                    savedAt: Date.now(),
+                    ...extra
+                };
+                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+            } catch (_) {}
+        }
+
+        function restoreHomeSession() {
+            try {
+                const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed.userVector) && parsed.userVector.length === 5) {
+                    userVector = parsed.userVector.map(v => Number(v) || 0);
+                }
+                if (Array.isArray(parsed.displayedVideos)) {
+                    displayedVideos = parsed.displayedVideos;
+                }
+                return parsed;
+            } catch (_) {
+                return null;
+            }
         }
 
         function navigateToSearch(rawQuery = "") {
@@ -336,17 +443,6 @@
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 navigateToSearch(searchInput.value);
-            }, true);
-
-            document.addEventListener('submit', (event) => {
-                const form = event.target;
-                if (!form || !(form.id === 'searchForm' || form.classList?.contains('search-box') || form.querySelector?.('input[name="query"]'))) {
-                    return;
-                }
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                const input = form.querySelector('input[name="query"], #searchInput');
-                navigateToSearch(input ? input.value : '');
             }, true);
         }
 
@@ -389,7 +485,8 @@
                     const req = tx.objectStore(LOCAL_VAULT_STORE).get(mediaRef);
                     req.onsuccess = () => {
                         const blob = req.result?.blob;
-                        resolve(blob ? URL.createObjectURL(blob) : "");
+                        if (!blob) return resolve("");
+                        resolve(trackVaultObjectUrl(URL.createObjectURL(blob)));
                     };
                     req.onerror = () => resolve("");
                 });
@@ -417,41 +514,8 @@
             return `${minutes}:${secStr}`;
         }
 
-        function saveHomeSession(extra = {}) {
-            try {
-                const existing = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || '{}');
-                const payload = {
-                    ...existing,
-                    userVector: Array.isArray(userVector) ? [...userVector] : [0, 0, 0, 0, 0],
-                    displayedVideos: Array.isArray(displayedVideos) ? displayedVideos : [],
-                    savedAt: Date.now(),
-                    ...extra
-                };
-                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
-            } catch (e) {
-                console.log("Failed to save session locally");
-            }
-        }
-
-        function restoreHomeSession() {
-            try {
-                const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-                if (!raw) return null;
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed.userVector) && parsed.userVector.length === 5) {
-                    userVector = parsed.userVector.map(v => Number(v) || 0);
-                }
-                if (Array.isArray(parsed.displayedVideos)) {
-                    displayedVideos = parsed.displayedVideos;
-                }
-                return parsed;
-            } catch (e) {
-                return null;
-            }
-        }
-
         function hasActiveAccount() {
-            const keys = ['currentUser', 'zeno_current_user', 'zeno_session_backup'];
+            const keys = ['currentUser', 'zeno_current_user', 'zeno_session_backup', 'zozen_v2_profile'];
             for (const key of keys) {
                 const raw = localStorage.getItem(key);
                 if (!raw || raw === 'null' || raw === 'undefined') continue;
@@ -467,38 +531,24 @@
             return false;
         }
 
-        function getProfileTargetUrl() {
-            return hasActiveAccount() ? 'profile2.html' : 'profile.html';
-        }
-
-        function getBellTargetUrl() {
-            return hasActiveAccount() ? 'bell2.html' : 'bell.html';
-        }
-
-        function getCreateTargetUrl() {
-            return hasActiveAccount() ? 'create2.html' : 'create.html';
-        }
+        function getProfileTargetUrl() { return hasActiveAccount() ? 'profile2.html' : 'profile.html'; }
+        function getBellTargetUrl() { return hasActiveAccount() ? 'bell2.html' : 'bell.html'; }
+        function getCreateTargetUrl() { return hasActiveAccount() ? 'create2.html' : 'create.html'; }
 
         function syncProfileLinks() {
             const accountExists = hasActiveAccount();
-            const profileTargetUrl = accountExists ? 'profile2.html' : 'profile.html';
-            const bellTargetUrl = accountExists ? 'bell2.html' : 'bell.html';
-            const createTargetUrl = accountExists ? 'create2.html' : 'create.html';
+            const profileTargetUrl = getProfileTargetUrl();
+            const bellTargetUrl = getBellTargetUrl();
+            const createTargetUrl = getCreateTargetUrl();
 
             const sidebarProfileLink = document.getElementById('sidebarProfileLink');
             const sidebarBellLink = document.getElementById('sidebarBellLink');
             const sidebarCreateLink = document.getElementById('sidebarCreateLink');
             const headerProfileLink = document.getElementById('headerProfileLink');
 
-            if (sidebarProfileLink) {
-                sidebarProfileLink.setAttribute('href', profileTargetUrl);
-            }
-            if (sidebarBellLink) {
-                sidebarBellLink.setAttribute('href', bellTargetUrl);
-            }
-            if (sidebarCreateLink) {
-                sidebarCreateLink.setAttribute('href', createTargetUrl);
-            }
+            if (sidebarProfileLink) sidebarProfileLink.setAttribute('href', profileTargetUrl);
+            if (sidebarBellLink) sidebarBellLink.setAttribute('href', bellTargetUrl);
+            if (sidebarCreateLink) sidebarCreateLink.setAttribute('href', createTargetUrl);
             if (headerProfileLink) {
                 headerProfileLink.setAttribute('href', profileTargetUrl);
                 headerProfileLink.style.display = accountExists ? 'none' : 'inline-flex';
@@ -506,41 +556,33 @@
         }
 
         function bindSidebarAccountNavigation() {
-            const sidebarProfileLink = document.getElementById('sidebarProfileLink');
-            const sidebarBellLink = document.getElementById('sidebarBellLink');
-            const sidebarCreateLink = document.getElementById('sidebarCreateLink');
-
-            if (sidebarProfileLink) {
-                sidebarProfileLink.addEventListener('click', (event) => {
-                    event.preventDefault();
-                    window.location.href = getProfileTargetUrl();
-                });
-            }
-            if (sidebarBellLink) {
-                sidebarBellLink.addEventListener('click', (event) => {
-                    event.preventDefault();
-                    window.location.href = getBellTargetUrl();
-                });
-            }
-            if (sidebarCreateLink) {
-                sidebarCreateLink.addEventListener('click', (event) => {
-                    event.preventDefault();
-                    window.location.href = getCreateTargetUrl();
-                });
-            }
+            const map = [
+                ['sidebarProfileLink', getProfileTargetUrl],
+                ['sidebarBellLink', getBellTargetUrl],
+                ['sidebarCreateLink', getCreateTargetUrl]
+            ];
+            map.forEach(([id, getter]) => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('click', (event) => {
+                        event.preventDefault();
+                        window.location.href = getter();
+                    });
+                }
+            });
         }
 
         function textToVector(text) {
-            let vec = [0, 0, 0, 0, 0];
+            const vec = [0, 0, 0, 0, 0];
             if (!text) return vec;
-            let t = text.toLowerCase();
+            const t = text.toLowerCase();
             if (t.includes('python') || t.includes('برمجة') || t.includes('كود') || t.includes('code')) vec[0] += 1.0;
             if (t.includes('minecraft') || t.includes('ماينكرافت') || t.includes('العاب') || t.includes('game')) vec[1] += 1.0;
             if (t.includes('pc') || t.includes('حاسوب') || t.includes('xbox') || t.includes('اكس بوكس') || t.includes('كرت')) vec[2] += 1.0;
             if (t.includes('america') || t.includes('امريكا') || t.includes('سفر') || t.includes('travel')) vec[3] += 1.0;
             if (t.includes('math') || t.includes('رياضيات') || t.includes('خوارزميات') || t.includes('vector')) vec[4] += 1.0;
-            
-            let mag = Math.sqrt(vec.reduce((sum, val) => sum + val * val, 0));
+
+            const mag = Math.sqrt(vec.reduce((sum, val) => sum + val * val, 0));
             return mag === 0 ? vec : vec.map(v => v / mag);
         }
 
@@ -569,26 +611,16 @@
                     }
                 };
 
-                if (vid.readyState >= 1) {
-                    updateTime();
-                }
-
+                if (vid.readyState >= 1) updateTime();
                 ['loadedmetadata', 'loadeddata', 'canplay', 'durationchange'].forEach(evtName => {
                     vid.addEventListener(evtName, updateTime);
                 });
-
-                vid.addEventListener('error', () => {
-                    if (!labelEl.textContent || labelEl.textContent === "0:00") {
-                        labelEl.textContent = "0:01";
-                    }
-                }, { once: true });
             });
         }
 
         function bindCardClickEvents() {
             const grid = document.getElementById('mainGrid');
-            const cards = grid.querySelectorAll('.video-card');
-            cards.forEach(card => {
+            grid.querySelectorAll('.video-card').forEach(card => {
                 card.addEventListener('click', () => {
                     const idx = Number(card.getAttribute('data-video-index')) || 0;
                     const vidId = card.getAttribute('data-video-id') || '';
@@ -600,6 +632,7 @@
         async function hydrateVaultThumbnails(grid) {
             const vaultVideos = grid.querySelectorAll('video[data-media-ref]');
             for (const vid of vaultVideos) {
+                if (vid.getAttribute('src')) continue;
                 const ref = vid.getAttribute('data-media-ref');
                 if (!ref) continue;
                 const vaultSrc = await getVaultMediaByRef(ref);
@@ -688,9 +721,7 @@
                             }));
                         }
                     }
-                } catch (e) {
-                    console.log("Session check bypassed safely");
-                }
+                } catch (_) {}
             }
 
             syncProfileLinks();
@@ -705,12 +736,15 @@
         async function loadAndProcessVideosFromCloud() {
             const grid = document.getElementById('mainGrid');
             let posts = [];
-            const localPosts = JSON.parse(localStorage.getItem('all_published_videos') || '[]');
+            let localPosts = [];
+            try {
+                localPosts = JSON.parse(localStorage.getItem('all_published_videos') || '[]');
+            } catch (_) {}
 
             if (supabaseClient) {
                 try {
-                    let { data, error } = await supabaseClient.from('videos').select('*');
-                    if (!error && data && data.length > 0) {
+                    const { data, error } = await supabaseClient.from('videos').select('*');
+                    if (!error && Array.isArray(data) && data.length > 0) {
                         posts = data.map((row, idx) => {
                             const rowRef = resolveVideoRef(row);
                             const matchedLocal = Array.isArray(localPosts)
@@ -729,13 +763,11 @@
                             };
                         });
                     }
-                } catch (e) {
-                    console.log("Supabase fetch fallback to localStorage");
-                }
+                } catch (_) {}
             }
 
             if (posts.length === 0) {
-                let rawPosts = Array.isArray(localPosts) ? localPosts : [];
+                const rawPosts = Array.isArray(localPosts) ? localPosts : [];
                 posts = rawPosts.map((post, idx) => ({
                     id: post.id ?? idx,
                     title: post.title || "Untitled",
@@ -744,10 +776,10 @@
                     mediaRef: resolveVideoRef(post),
                     thumbnail: post.thumbnail || post.poster || '',
                     duration: post.duration || '',
-                    views: post.views !== undefined ? post.views : Math.floor(Math.random() * 120),
-                    ignores: post.ignores !== undefined ? post.ignores : 0,
-                    forgiveness_used: post.forgiveness_used !== undefined ? post.forgiveness_used : false,
-                    is_buried: post.is_buried !== undefined ? post.is_buried : false,
+                    views: post.views ?? 0,
+                    ignores: post.ignores ?? 0,
+                    forgiveness_used: Boolean(post.forgiveness_used),
+                    is_buried: Boolean(post.is_buried),
                     originalIndex: idx
                 }));
             }
@@ -765,7 +797,7 @@
                 return;
             }
 
-            let scoredPosts = posts.map(post => {
+            const scoredPosts = posts.map(post => {
                 if (post.is_buried) return { ...post, score: -999 };
 
                 if (post.ignores >= 1000) {
@@ -778,7 +810,7 @@
                     }
                 }
 
-                let vVec = textToVector((post.title || '') + " " + (post.author || ""));
+                const vVec = textToVector((post.title || '') + " " + (post.author || ""));
                 let similarity = calculateCosineSimilarity(userVector, vVec);
                 if (post.views >= 100 && !post.forgiveness_used) {
                     similarity += 0.3;
@@ -794,35 +826,80 @@
         }
 
         async function selectVideo(index, videoId) {
-            const globalPosts = JSON.parse(localStorage.getItem('all_published_videos') || '[]');
-            const chosenVideo =
-                displayedVideos.find(p => String(p.id) === String(videoId)) ||
-                globalPosts.find(p => String(p.id) === String(videoId)) ||
-                displayedVideos[index] ||
-                globalPosts[index] ||
-                { id: videoId || index, title: 'مقطع Zozen', author: 'User' };
-
-            const ref = resolveVideoRef(chosenVideo);
-            const vaultUrl = ref ? await getVaultMediaByRef(ref) : '';
-            const payloadToStore = {
-                ...chosenVideo,
-                url: vaultUrl || chosenVideo.url || chosenVideo.video_url || '',
-                mediaRef: ref
-            };
+            if (isSelectingVideo) return;
+            isSelectingVideo = true;
 
             try {
-                localStorage.setItem('selectedVideo', JSON.stringify(payloadToStore));
-                saveHomeSession({ selectedVideoId: payloadToStore.id || videoId });
-            } catch (_) {
-                localStorage.setItem('selectedVideo', JSON.stringify({
+                let globalPosts = [];
+                try {
+                    globalPosts = JSON.parse(localStorage.getItem('all_published_videos') || '[]');
+                } catch (_) {}
+
+                const chosenVideo =
+                    displayedVideos.find(p => String(p.id) === String(videoId)) ||
+                    globalPosts.find(p => String(p.id) === String(videoId)) ||
+                    displayedVideos[index] ||
+                    globalPosts[index] ||
+                    { id: videoId || index, title: 'مقطع Zozen', author: 'User' };
+
+                const ref = resolveVideoRef(chosenVideo);
+                const vaultUrl = ref ? await getVaultMediaByRef(ref) : '';
+                const payloadToStore = {
                     ...chosenVideo,
+                    url: vaultUrl || chosenVideo.url || chosenVideo.video_url || '',
                     mediaRef: ref
-                }));
+                };
+
+                try {
+                    localStorage.setItem('selectedVideo', JSON.stringify(payloadToStore));
+                    saveHomeSession({ selectedVideoId: payloadToStore.id || videoId });
+                } catch (_) {
+                    localStorage.setItem('selectedVideo', JSON.stringify({
+                        ...chosenVideo,
+                        mediaRef: ref
+                    }));
+                }
+
+                window.location.href = hasActiveAccount() ? 'v2.html' : 'v.html';
+            } finally {
+                isSelectingVideo = false;
+            }
+        }
+
+        // PWA Service Worker & Install Prompt
+        (function initPwaInstall() {
+            let deferredPrompt = null;
+            const installBtn = document.getElementById("installAppBtn");
+
+            if ("serviceWorker" in navigator) {
+                window.addEventListener("load", () => {
+                    navigator.serviceWorker.register("sw.js").catch((err) => {
+                        console.error("Service Worker registration failed:", err);
+                    });
+                });
             }
 
-            const targetPlayer = hasActiveAccount() ? 'v2.html' : 'v.html';
-            window.location.href = targetPlayer;
-        }
+            window.addEventListener("beforeinstallprompt", (event) => {
+                event.preventDefault();
+                deferredPrompt = event;
+                if (installBtn) installBtn.style.display = "inline-flex";
+            });
+
+            if (installBtn) {
+                installBtn.addEventListener("click", async () => {
+                    if (!deferredPrompt) return;
+                    deferredPrompt.prompt();
+                    await deferredPrompt.userChoice;
+                    deferredPrompt = null;
+                    installBtn.style.display = "none";
+                });
+            }
+
+            window.addEventListener("appinstalled", () => {
+                deferredPrompt = null;
+                if (installBtn) installBtn.style.display = "none";
+            });
+        })();
     </script>
 </body>
 </html>
