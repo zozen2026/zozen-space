@@ -133,35 +133,29 @@
         }
     </style>
     <script>
-        // التحقق من تسجيل الدخول
+        // تطبيق اللون المحفوظ للخلفية بأمان
         (function () {
-            const savedEmail = localStorage.getItem('user_email');
-            if (!savedEmail) {
-                window.location.replace('aaaa.html');
-            }
-        })();
-
-        // تطبيق اللون المحفوظ للخلفية
-        (function () {
-            const savedColor = localStorage.getItem('themeBgColor');
-            if (savedColor) {
-                document.documentElement.style.setProperty('--bg-color', savedColor);
-            }
+            try {
+                const savedColor = localStorage.getItem('themeBgColor');
+                if (savedColor) {
+                    document.documentElement.style.setProperty('--bg-color', savedColor);
+                }
+            } catch (_) {}
         })();
     </script>
 </head>
 <body>
 
     <div class="sidebar">
-        <a href="inndex.html"><i class="fas fa-house"></i></a>
-        <a href="profile2.html"><i class="fas fa-circle-user"></i></a>
-        <a href="bell2.html"><i class="fas fa-bell"></i></a>
-        <a href="create2.html"><i class="fas fa-external-link-alt"></i></a>
+        <a href="index.html" title="الرئيسية"><i class="fas fa-house"></i></a>
+        <a href="profile2.html" title="البروفايل"><i class="fas fa-circle-user"></i></a>
+        <a href="bell2.html" title="الإشعارات"><i class="fas fa-bell"></i></a>
+        <a href="create2.html" title="إنشاء"><i class="fas fa-external-link-alt"></i></a>
     </div>
 
     <div class="header-top">
         <div id="searchTitleInfo" class="search-title-text">جاري تحليل البحث ...</div>
-        <a href="inndex.html" class="back-home-btn"><i class="fas fa-arrow-right"></i> </a>
+        <a href="index.html" class="back-home-btn"><i class="fas fa-arrow-right"></i> الرئيسية</a>
     </div>
 
     <div class="video-grid" id="searchResultsGrid"></div>
@@ -171,12 +165,16 @@
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
 
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        let currentSearchVideos = [];
+
+        const escapeHtml = (str = '') => String(str).replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
 
         window.addEventListener("DOMContentLoaded", () => {
             executeZozenSemanticSearch();
         });
 
-        // قاموس زوزين الذكي لمعالجة المعاني والربط الدلالي المحلي
         const zozenSemanticDictionary = {
             "لابتوب": ["حاسوب", "كمبيوتر", "laptop", "i5", "محمول"],
             "كمبيوتر": ["لابتوب", "حاسوب", "pc", "محمول"],
@@ -187,7 +185,23 @@
 
         async function executeZozenSemanticSearch() {
             const urlParams = new URLSearchParams(window.location.search);
-            const rawQuery = urlParams.get('query') || urlParams.get('q') || urlParams.get('search') ? (urlParams.get('query') || urlParams.get('q') || urlParams.get('search')).trim() : '';
+            let rawQuery = (
+                urlParams.get('query') ||
+                urlParams.get('q') ||
+                urlParams.get('search') ||
+                ''
+            ).trim();
+
+            if (!rawQuery) {
+                try {
+                    rawQuery = (localStorage.getItem('zozen_last_search_query') || '').trim();
+                } catch (_) {}
+            } else {
+                try {
+                    localStorage.setItem('zozen_last_search_query', rawQuery);
+                } catch (_) {}
+            }
+
             const titleInfoEl = document.getElementById('searchTitleInfo');
             const grid = document.getElementById('searchResultsGrid');
 
@@ -206,20 +220,20 @@
             grid.innerHTML = "<p style='grid-column: span 3; text-align: center; color: #333;'>جاري البحث في خادم زوزين...</p>";
 
             try {
-                // 1. توليد المرادفات من قاموس زوزين الذكي
-                let searchTokens = rawQuery.toLowerCase().split(/\s+/).filter(Boolean);
-                let expandedKeywords = [...searchTokens];
+                const searchTokens = rawQuery.toLowerCase().split(/\s+/).filter(Boolean);
+                const expandedKeywords = [...searchTokens];
 
                 searchTokens.forEach(word => {
                     if (zozenSemanticDictionary[word]) {
                         expandedKeywords.push(...zozenSemanticDictionary[word]);
                     }
                 });
-                expandedKeywords = [...new Set(expandedKeywords)];
+                const uniqueKeywords = [...new Set(expandedKeywords)];
 
-                // 2. البحث مباشرة من الخادم (Server-side Filtering) مع تحديد الحد الأقصى للنتائج
                 let videoQuery = supabaseClient.from('videos').select('*');
-                const vidConditions = expandedKeywords.map(w => `title.ilike.%${w}%,description.ilike.%${w}%`).join(',');
+                const vidConditions = uniqueKeywords
+                    .map(w => `title.ilike.%${w}%,description.ilike.%${w}%`)
+                    .join(',');
                 if (vidConditions) {
                     videoQuery = videoQuery.or(vidConditions);
                 }
@@ -227,17 +241,19 @@
                 const { data: videosData, error: vidError } = await videoQuery;
                 if (vidError) console.log("ملاحظة الفيديوهات:", vidError.message);
 
-                // 3. البحث في الحسابات بنفس الآلية المباشرة والسريعة
                 let accountQuery = supabaseClient.from('accounts').select('*');
-                const accConditions = expandedKeywords.map(w => `username.ilike.%${w}%,name.ilike.%${w}%`).join(',');
+                const accConditions = uniqueKeywords
+                    .map(w => `username.ilike.%${w}%,name.ilike.%${w}%`)
+                    .join(',');
                 if (accConditions) {
                     accountQuery = accountQuery.or(accConditions);
                 }
                 accountQuery = accountQuery.limit(10);
-                const { data: accountsData, error: accError } = await accountQuery;
+                const { data: accountsData } = await accountQuery;
 
-                const hasAccounts = accountsData && accountsData.length > 0;
-                const hasVideos = videosData && videosData.length > 0;
+                const hasAccounts = Array.isArray(accountsData) && accountsData.length > 0;
+                const hasVideos = Array.isArray(videosData) && videosData.length > 0;
+                currentSearchVideos = hasVideos ? videosData : [];
 
                 grid.innerHTML = '';
 
@@ -245,7 +261,7 @@
                     grid.innerHTML = `
                         <div class="message-box">
                             <h3>تنبيه</h3>
-                            <p>عذراً، لم يتم العثور على أي نتائج مطابقة لـ "${rawQuery}".</p>
+                            <p>عذراً، لم يتم العثور على أي نتائج مطابقة لـ "${escapeHtml(rawQuery)}".</p>
                         </div>
                     `;
                     return;
@@ -256,7 +272,7 @@
                 if (hasAccounts) {
                     htmlContent += `<div class="section-divider">الحسابات المطابقة (${accountsData.length}):</div>`;
                     accountsData.forEach(acc => {
-                        const accName = acc.username || acc.name || "مستخدم";
+                        const accName = escapeHtml(acc.username || acc.name || "مستخدم");
                         htmlContent += `
                             <div class="video-card" style="padding: 20px; text-align: center; cursor: default;">
                                 <i class="fas fa-user-circle" style="font-size: 45px; color: orange; margin-bottom: 10px;"></i>
@@ -269,12 +285,22 @@
 
                 if (hasVideos) {
                     htmlContent += `<div class="section-divider">الفيديوهات المقترحة (${videosData.length}):</div>`;
-                    videosData.forEach(post => {
-                        htmlContent += renderVideoCard(post);
+                    videosData.forEach((post, index) => {
+                        htmlContent += renderVideoCard(post, index);
                     });
                 }
 
                 grid.innerHTML = htmlContent;
+
+                grid.querySelectorAll('.video-card[data-video-index]').forEach(card => {
+                    card.addEventListener('click', () => {
+                        const idx = Number(card.getAttribute('data-video-index'));
+                        const chosen = currentSearchVideos[idx];
+                        if (chosen) {
+                            selectAndOpenVideo(chosen);
+                        }
+                    });
+                });
 
             } catch (err) {
                 console.error("خطأ في محرك بحث زوزين:", err);
@@ -287,13 +313,13 @@
             }
         }
 
-        function renderVideoCard(post) {
-            const videoSource = post.url || post.video_url || '';
-            const videoAuthor = post.author || post.username || "User";
-            const videoTitle = post.title || "Untitled";
+        function renderVideoCard(post, index) {
+            const videoSource = escapeHtml(post.url || post.video_url || '');
+            const videoAuthor = escapeHtml(post.author || post.username || "User");
+            const videoTitle = escapeHtml(post.title || "Untitled");
 
             return `
-                <div class="video-card" onclick='selectAndOpenVideo(${JSON.stringify(post)})'>
+                <div class="video-card" data-video-index="${index}">
                     <video class="video-thumb" src="${videoSource}" preload="metadata"></video>
                     <div class="video-info-area">
                         <span class="video-title">${videoTitle}</span>
