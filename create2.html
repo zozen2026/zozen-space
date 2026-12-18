@@ -2,43 +2,49 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>إنشاء - Orange Design</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>إنشاء - Zozen Studio</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <!-- Supabase SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
+        :root {
+            --bg-color: #F4EAE1;
+            --accent-color: #ff6600;
+            --success-color: #22c55e;
+        }
         * { box-sizing: border-box; }
         body {
-            background-color: #ffb700;
+            background-color: var(--bg-color);
             margin: 0;
             padding: 0;
             font-family: Arial, sans-serif;
             overflow-x: hidden;
+            min-height: 100vh;
         }
 
-        .sidebar { 
-            position: fixed; 
-            right: 0; 
-            top: 0; 
-            height: 100%; 
-            width: 80px; 
-            background: rgb(255, 255, 255); 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            padding-top: 30px; 
+        .sidebar {
+            position: fixed;
+            right: 0;
+            top: 0;
+            height: 100%;
+            width: 80px;
+            background: rgb(255, 255, 255);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 30px;
             z-index: 2000;
             box-shadow: -2px 0 10px rgba(0,0,0,0.3);
         }
-        
-        .sidebar a { 
-            margin-bottom: 35px; 
-            color: rgb(255, 149, 0); 
-            font-size: 26px; 
-            text-decoration: none; 
+
+        .sidebar a {
+            margin-bottom: 35px;
+            color: rgb(255, 149, 0);
+            font-size: 26px;
+            text-decoration: none;
             transition: 0.3s;
             display: flex;
             align-items: center;
@@ -116,6 +122,18 @@
             display: none;
             text-align: right;
         }
+        .duration-info {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1d4ed8;
+            border-radius: 8px;
+            padding: 9px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: none;
+            text-align: right;
+        }
         .size-info {
             font-size: 12px;
             color: #555;
@@ -148,6 +166,30 @@
         .progress-bar-fill { height: 100%; background-color: #4CAF50; width: 0%; transition: width 0.2s; }
         .progress-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 11px; font-weight: bold; color: #333; }
 
+        .zozen-footer {
+            opacity: 0.65;
+            text-align: center;
+            padding: 20px 16px 40px;
+            padding-right: 100px;
+            font-size: 13px;
+            color: #4b5563;
+            direction: ltr;
+        }
+
+        .zozen-watermark {
+            position: fixed;
+            bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+            inset-inline: 0;
+            text-align: center;
+            font-size: 12px;
+            letter-spacing: 0.4px;
+            color: rgba(51, 51, 51, 0.35);
+            pointer-events: none;
+            user-select: none;
+            direction: ltr;
+            z-index: 3500;
+        }
+
         @media (max-width: 768px) {
             .sidebar {
                 top: auto;
@@ -173,10 +215,27 @@
                 max-width: calc(100% - 36px);
             }
             .publish-studio-container {
-                margin: 10px 18px 98px 18px;
+                margin: 10px 18px 24px 18px;
+            }
+            .zozen-footer {
+                padding: 12px 16px calc(92px + env(safe-area-inset-bottom, 0px));
+            }
+            .zozen-watermark {
+                bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+                font-size: 11px;
             }
         }
     </style>
+    <script>
+        (function () {
+            try {
+                const savedColor = localStorage.getItem('themeBgColor');
+                if (savedColor) {
+                    document.documentElement.style.setProperty('--bg-color', savedColor);
+                }
+            } catch (_) {}
+        })();
+    </script>
 </head>
 <body>
 
@@ -228,44 +287,54 @@
 
     <div id="warningModal" class="modal-overlay">
         <div class="modal-content">
-            <button onclick="closeWarningModal()" class="modal-close-btn">&times;</button>
+            <button type="button" onclick="closeWarningModal()" class="modal-close-btn">&times;</button>
             <p id="modalText" class="modal-text">هل تسمح بالوصول للأستوديو؟</p>
 
             <div class="duration-notice">
                 <i class="fas fa-clock"></i>
-                <strong>تنبيه قبل النشر:</strong> الحد الأقصى للمدة هو <strong>10 دقائق</strong>. تُقبل جميع الأحجام، وإذا كان الفيديو كبيراً جداً يتم تقليصه تلقائياً من HD إلى دقة أقل لتقليل المساحة.
+                <strong>تنبيه قبل النشر:</strong> الحد الأقصى للمدة هو <strong>10 دقائق</strong>. تُقبل فيديوهات <strong>750p</strong> كما هي، وإذا كانت الدقة أعلى من <strong>750p</strong> يتم تقليصها تلقائياً إلى <strong>750p</strong> قبل الرفع.
             </div>
-            
+
             <div id="permissionButtons" class="permission-buttons">
-                <button onclick="handlePermissionYes()" class="btn-yes">نعم</button>
-                <button onclick="closeWarningModal()" class="btn-no">لا</button>
+                <button type="button" onclick="handlePermissionYes()" class="btn-yes">نعم</button>
+                <button type="button" onclick="closeWarningModal()" class="btn-no">لا</button>
             </div>
 
             <div id="studioContainer" class="studio-container">
                 <input type="file" id="realStudioInput" accept="video/*" multiple style="display: none;" onchange="handleVideosSelected(event)">
-                <button onclick="document.getElementById('realStudioInput').click()" class="file-select-btn">📁 اختر الفيديوهات من الاستوديو</button>
+                <button type="button" onclick="document.getElementById('realStudioInput').click()" class="file-select-btn">📁 اختر الفيديوهات من الاستوديو</button>
                 <div id="durationErrorStudio" class="duration-error"></div>
+                <div id="resolutionInfoStudio" class="duration-info"></div>
                 <div id="videosGrid" class="videos-grid"></div>
             </div>
 
             <div id="modalOkContainer" class="modal-ok-container">
-                <button id="okButton" disabled onclick="confirmSelection()" class="ok-btn">حسناً (المتابعة للنشر)</button>
+                <button id="okButton" type="button" disabled onclick="confirmSelection()" class="ok-btn">حسناً (المتابعة للنشر)</button>
             </div>
 
             <div id="publishPreviewStep" class="publish-preview-step">
                 <video id="previewPlayer" controls playsinline class="preview-video-element"></video>
                 <div id="sizeInfoPreview" class="size-info"></div>
                 <div id="durationErrorPreview" class="duration-error"></div>
+                <div id="resolutionInfoPreview" class="duration-info"></div>
                 <input type="text" id="videoTitleInput" class="video-title-input" placeholder="اكتب عنوان الفيديو هنا...">
-                
+
                 <div id="progressBarContainer" class="progress-bar-container">
                     <div id="progressBarFill" class="progress-bar-fill"></div>
                     <span id="progressText" class="progress-text">0%</span>
                 </div>
 
-                <button id="finalPublishBtn" onclick="uploadVideoToCloud()" class="final-publish-btn">نشر الفيديو (حد 10 دقائق)</button>
+                <button id="finalPublishBtn" type="button" onclick="uploadVideoToCloud()" class="final-publish-btn">نشر الفيديو (حد 10 دقائق / 750p)</button>
             </div>
         </div>
+    </div>
+
+    <footer class="zozen-footer">
+        <span>This Zozen from Zozen Studio &copy;</span>
+    </footer>
+
+    <div class="zozen-watermark" aria-hidden="true">
+        This Zozen from Zozen Studio &copy;
     </div>
 
     <script>
@@ -287,11 +356,12 @@
         const VIDEOS_BUCKET = "videos";
         const VIDEOS_TABLE = "videos";
         const MAX_VIDEO_DURATION_SECONDS = 600;
-        const COMPRESS_THRESHOLD_BYTES = 45 * 1024 * 1024;
+        const MAX_VIDEO_HEIGHT_PX = 750;
 
         let selectedVideoFile = null;
         let selectedVideoDuration = null;
-        let isDurationValid = false;
+        let selectedVideoDimensions = { width: 0, height: 0 };
+        let previewObjectUrl = null;
 
         const formatMB = (bytes) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
@@ -323,6 +393,37 @@
             });
         }
 
+        function getVideoDimensions(file) {
+            return new Promise((resolve) => {
+                const probe = document.createElement("video");
+                probe.preload = "metadata";
+                const objectUrl = URL.createObjectURL(file);
+                const cleanup = () => {
+                    try { URL.revokeObjectURL(objectUrl); } catch (_) {}
+                };
+                const timer = setTimeout(() => {
+                    cleanup();
+                    resolve({ width: 0, height: 0 });
+                }, 4000);
+
+                probe.onloadedmetadata = () => {
+                    clearTimeout(timer);
+                    const dims = {
+                        width: Number(probe.videoWidth) || 0,
+                        height: Number(probe.videoHeight) || 0
+                    };
+                    cleanup();
+                    resolve(dims);
+                };
+                probe.onerror = () => {
+                    clearTimeout(timer);
+                    cleanup();
+                    resolve({ width: 0, height: 0 });
+                };
+                probe.src = objectUrl;
+            });
+        }
+
         function formatDuration(seconds) {
             if (!Number.isFinite(seconds)) return "غير معروفة";
             const mins = Math.floor(seconds / 60);
@@ -330,7 +431,7 @@
             return `${mins}:${String(secs).padStart(2, "0")}`;
         }
 
-        function showDurationError(elId, message) {
+        function setBoxMessage(elId, message) {
             const el = document.getElementById(elId);
             if (!el) return;
             if (message) {
@@ -345,9 +446,11 @@
         function showWarningModal() {
             selectedVideoFile = null;
             selectedVideoDuration = null;
-            isDurationValid = false;
-            showDurationError("durationErrorStudio", "");
-            showDurationError("durationErrorPreview", "");
+            selectedVideoDimensions = { width: 0, height: 0 };
+            setBoxMessage("durationErrorStudio", "");
+            setBoxMessage("resolutionInfoStudio", "");
+            setBoxMessage("durationErrorPreview", "");
+            setBoxMessage("resolutionInfoPreview", "");
             document.getElementById('sizeInfoPreview').textContent = '';
 
             document.getElementById('warningModal').style.display = 'flex';
@@ -361,7 +464,13 @@
             disableOkButton();
         }
 
-        function closeWarningModal() { document.getElementById('warningModal').style.display = 'none'; }
+        function closeWarningModal() {
+            if (previewObjectUrl) {
+                try { URL.revokeObjectURL(previewObjectUrl); } catch (_) {}
+                previewObjectUrl = null;
+            }
+            document.getElementById('warningModal').style.display = 'none';
+        }
 
         function handlePermissionYes() {
             document.getElementById('modalText').style.display = 'none';
@@ -370,14 +479,29 @@
             document.getElementById('realStudioInput').click();
         }
 
+        function enableOkButton() {
+            const btn = document.getElementById('okButton');
+            btn.disabled = false;
+            btn.style.background = '#4CAF50';
+            btn.style.cursor = 'pointer';
+        }
+
+        function disableOkButton() {
+            const btn = document.getElementById('okButton');
+            btn.disabled = true;
+            btn.style.background = '#cccccc';
+            btn.style.cursor = 'not-allowed';
+        }
+
         async function handleVideosSelected(event) {
             const files = event.target.files;
             const grid = document.getElementById('videosGrid');
             grid.innerHTML = '';
             selectedVideoFile = null;
             selectedVideoDuration = null;
-            isDurationValid = false;
-            showDurationError("durationErrorStudio", "");
+            selectedVideoDimensions = { width: 0, height: 0 };
+            setBoxMessage("durationErrorStudio", "");
+            setBoxMessage("resolutionInfoStudio", "");
             disableOkButton();
 
             if (!files || files.length === 0) return;
@@ -395,21 +519,38 @@
                     thumbCard.classList.add('selected');
                     selectedVideoFile = file;
 
-                    const duration = await getVideoDurationSeconds(file);
+                    const [duration, dims] = await Promise.all([
+                        getVideoDurationSeconds(file),
+                        getVideoDimensions(file)
+                    ]);
                     selectedVideoDuration = duration;
+                    selectedVideoDimensions = dims;
 
                     if (typeof duration === "number" && Number.isFinite(duration) && duration > MAX_VIDEO_DURATION_SECONDS) {
-                        isDurationValid = false;
-                        showDurationError(
+                        setBoxMessage(
                             "durationErrorStudio",
                             `مدة الفيديو (${formatDuration(duration)}) تتجاوز الحد المسموح وهو 10 دقائق. اختر فيديو أقصر.`
                         );
+                        setBoxMessage("resolutionInfoStudio", "");
                         disableOkButton();
-                    } else {
-                        isDurationValid = true;
-                        showDurationError("durationErrorStudio", "");
-                        enableOkButton();
+                        return;
                     }
+
+                    setBoxMessage("durationErrorStudio", "");
+                    if (dims.height > MAX_VIDEO_HEIGHT_PX) {
+                        setBoxMessage(
+                            "resolutionInfoStudio",
+                            `دقة الفيديو الحالية ${dims.height}p — سيتم تقليصها تلقائياً إلى 750p عند الرفع.`
+                        );
+                    } else if (dims.height > 0) {
+                        setBoxMessage(
+                            "resolutionInfoStudio",
+                            `دقة الفيديو ${dims.height}p — ضمن الحد المسموح (750p) وسيُرفع كما هو.`
+                        );
+                    } else {
+                        setBoxMessage("resolutionInfoStudio", "");
+                    }
+                    enableOkButton();
                 };
 
                 thumbCard.onclick = selectCard;
@@ -421,58 +562,70 @@
             }
         }
 
-        function enableOkButton() {
-            const btn = document.getElementById('okButton');
-            btn.disabled = false;
-            btn.style.background = '#4CAF50';
-            btn.style.cursor = 'pointer';
-        }
-
-        function disableOkButton() {
-            const btn = document.getElementById('okButton');
-            btn.disabled = true;
-            btn.style.background = '#cccccc';
-            btn.style.cursor = 'not-allowed';
-        }
-
         function confirmSelection() {
             if (!selectedVideoFile) return;
 
             document.getElementById('studioContainer').style.display = 'none';
             document.getElementById('modalOkContainer').style.display = 'none';
-            showDurationError("durationErrorPreview", "");
+            setBoxMessage("durationErrorPreview", "");
+            setBoxMessage("resolutionInfoPreview", "");
 
             const previewStep = document.getElementById('publishPreviewStep');
             const player = document.getElementById('previewPlayer');
             const sizeInfo = document.getElementById('sizeInfoPreview');
             const publishBtn = document.getElementById('finalPublishBtn');
 
-            const willCompress = selectedVideoFile.size > COMPRESS_THRESHOLD_BYTES;
-            sizeInfo.textContent = willCompress
-                ? `حجم الملف: ${formatMB(selectedVideoFile.size)} — سيتم تقليصه تلقائياً من HD إلى دقة أقل قبل الرفع.`
-                : `حجم الملف: ${formatMB(selectedVideoFile.size)} — جاهز للنشر مباشرة.`;
+            const currentH = selectedVideoDimensions.height || 0;
+            const willTranscode = currentH > MAX_VIDEO_HEIGHT_PX;
+            sizeInfo.textContent = `حجم الملف: ${formatMB(selectedVideoFile.size)}`;
+
+            if (willTranscode) {
+                setBoxMessage(
+                    "resolutionInfoPreview",
+                    `الدقة الحالية ${currentH}p أعلى من 750p — سيتم تقليصها تلقائياً إلى 750p قبل الرفع.`
+                );
+            } else if (currentH > 0) {
+                setBoxMessage(
+                    "resolutionInfoPreview",
+                    `الدقة ${currentH}p مناسبة وسيتم رفع الملف الأصلي بدون تقليص.`
+                );
+            }
 
             publishBtn.disabled = false;
             player.setAttribute('playsinline', '');
-            const safeUrl = URL.createObjectURL(selectedVideoFile);
-            player.src = safeUrl;
+            if (previewObjectUrl) {
+                try { URL.revokeObjectURL(previewObjectUrl); } catch (_) {}
+            }
+            previewObjectUrl = URL.createObjectURL(selectedVideoFile);
+            player.src = previewObjectUrl;
             player.load();
 
             player.onloadedmetadata = () => {
                 const dur = player.duration;
+                const h = Number(player.videoHeight) || selectedVideoDimensions.height || 0;
+                if (h > 0) {
+                    selectedVideoDimensions = {
+                        width: Number(player.videoWidth) || selectedVideoDimensions.width || 0,
+                        height: h
+                    };
+                }
                 if (typeof dur === "number" && Number.isFinite(dur) && dur > 0) {
                     selectedVideoDuration = dur;
                     if (dur > MAX_VIDEO_DURATION_SECONDS) {
-                        isDurationValid = false;
                         publishBtn.disabled = true;
-                        showDurationError(
+                        setBoxMessage(
                             "durationErrorPreview",
                             `مدة الفيديو (${formatDuration(dur)}) تتجاوز 10 دقائق، لذا لا يمكن نشره.`
                         );
                     } else {
-                        isDurationValid = true;
                         publishBtn.disabled = false;
                     }
+                }
+                if (h > MAX_VIDEO_HEIGHT_PX) {
+                    setBoxMessage(
+                        "resolutionInfoPreview",
+                        `الدقة الحالية ${h}p أعلى من 750p — سيتم تقليصها تلقائياً إلى 750p قبل الرفع.`
+                    );
                 }
             };
 
@@ -509,26 +662,28 @@
             return localStorage.getItem('user_email') || 'User';
         }
 
-        async function compressVideoIfNeeded(file) {
-            if (!file || file.size <= COMPRESS_THRESHOLD_BYTES) {
-                return { file, compressed: false };
+        async function transcodeTo750pIfNeeded(file) {
+            const dims = await getVideoDimensions(file);
+            if (!dims.height || dims.height <= MAX_VIDEO_HEIGHT_PX) {
+                return { file, transcoded: false, height: dims.height || null };
             }
+
             if (typeof MediaRecorder === "undefined") {
-                return { file, compressed: false };
+                throw new Error("المتصفح لا يدعم تقليص الفيديوهات الأعلى من 750p.");
             }
 
             const mimeCandidates = [
+                "video/webm;codecs=vp9,opus",
                 "video/webm;codecs=vp8,opus",
                 "video/webm;codecs=vp8",
-                "video/webm",
-                "video/mp4"
+                "video/webm"
             ];
-            const supportedMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m));
+            const supportedMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m));
             if (!supportedMime) {
-                return { file, compressed: false };
+                throw new Error("لا توجد صيغة ترميز مدعومة للتقليص إلى 750p.");
             }
 
-            return new Promise((resolve) => {
+            return new Promise((resolve, reject) => {
                 const video = document.createElement("video");
                 video.muted = true;
                 video.playsInline = true;
@@ -540,40 +695,37 @@
                     try { URL.revokeObjectURL(srcUrl); } catch (_) {}
                 };
 
-                const timeout = setTimeout(() => {
+                const timer = setTimeout(() => {
                     cleanup();
-                    resolve({ file, compressed: false });
-                }, 120000);
+                    reject(new Error("انتهت مهلة تقليص الفيديو إلى 750p."));
+                }, 180000);
 
                 video.onloadedmetadata = () => {
                     const srcW = video.videoWidth || 1280;
-                    const srcH = video.videoHeight || 720;
-                    const targetH = srcH > 720 ? 480 : Math.min(srcH, 480);
-                    const ratio = targetH / srcH;
-                    const targetW = Math.max(2, Math.round((srcW * ratio) / 2) * 2);
+                    const srcH = video.videoHeight || 1080;
+                    const targetH = MAX_VIDEO_HEIGHT_PX;
+                    const targetW = Math.max(2, Math.round((srcW * (targetH / srcH)) / 2) * 2);
 
                     const canvas = document.createElement("canvas");
                     canvas.width = targetW;
                     canvas.height = targetH;
                     const ctx = canvas.getContext("2d");
 
-                    const canvasStream = canvas.captureStream(24);
-                    const audioTrack = video.captureStream
-                        ? video.captureStream().getAudioTracks()[0]
-                        : null;
-                    if (audioTrack) canvasStream.addTrack(audioTrack);
+                    const stream = canvas.captureStream(24);
+                    const audioTracks = video.captureStream ? video.captureStream().getAudioTracks() : [];
+                    if (audioTracks[0]) stream.addTrack(audioTracks[0]);
 
                     const chunks = [];
                     let recorder;
                     try {
-                        recorder = new MediaRecorder(canvasStream, {
+                        recorder = new MediaRecorder(stream, {
                             mimeType: supportedMime,
-                            videoBitsPerSecond: 900000
+                            videoBitsPerSecond: 1800000
                         });
-                    } catch (_) {
-                        clearTimeout(timeout);
+                    } catch (err) {
+                        clearTimeout(timer);
                         cleanup();
-                        resolve({ file, compressed: false });
+                        reject(err);
                         return;
                     }
 
@@ -582,58 +734,57 @@
                     };
 
                     recorder.onstop = () => {
-                        clearTimeout(timeout);
+                        clearTimeout(timer);
                         cleanup();
                         const blob = new Blob(chunks, { type: supportedMime });
-                        if (blob.size > 0 && blob.size < file.size) {
-                            const ext = supportedMime.includes("mp4") ? "mp4" : "webm";
-                            const compressedFile = new File(
-                                [blob],
-                                file.name.replace(/\.[^/.]+$/, "") + `_sd.${ext}`,
-                                { type: supportedMime }
-                            );
-                            resolve({ file: compressedFile, compressed: true });
-                        } else {
-                            resolve({ file, compressed: false });
+                        if (!blob.size) {
+                            reject(new Error("فشل إنتاج نسخة 750p من الفيديو."));
+                            return;
                         }
+                        const outFile = new File(
+                            [blob],
+                            file.name.replace(/\.[^/.]+$/, "") + "_750p.webm",
+                            { type: supportedMime }
+                        );
+                        resolve({ file: outFile, transcoded: true, height: targetH });
                     };
 
                     recorder.start(500);
                     let rafId = null;
-                    const drawFrame = () => {
+                    const draw = () => {
                         if (video.paused || video.ended) return;
                         ctx.drawImage(video, 0, 0, targetW, targetH);
                         if (video.duration > 0) {
                             const pct = 20 + Math.min(40, Math.round((video.currentTime / video.duration) * 40));
-                            setProgress(pct, `جاري تقليص الدقة (${targetH}p)... ${pct}%`);
+                            setProgress(pct, `جاري تقليص الفيديو إلى 750p... ${pct}%`);
                         }
-                        rafId = requestAnimationFrame(drawFrame);
+                        rafId = requestAnimationFrame(draw);
                     };
 
-                    video.onplay = () => { drawFrame(); };
+                    video.onplay = draw;
                     video.onended = () => {
                         if (rafId) cancelAnimationFrame(rafId);
                         if (recorder.state !== "inactive") recorder.stop();
                     };
                     video.onerror = () => {
                         if (rafId) cancelAnimationFrame(rafId);
-                        clearTimeout(timeout);
+                        clearTimeout(timer);
                         cleanup();
-                        resolve({ file, compressed: false });
+                        reject(new Error("تعذر قراءة الفيديو أثناء التقليل."));
                     };
 
-                    video.play().catch(() => {
+                    video.play().catch((err) => {
                         if (rafId) cancelAnimationFrame(rafId);
-                        clearTimeout(timeout);
+                        clearTimeout(timer);
                         cleanup();
-                        resolve({ file, compressed: false });
+                        reject(err);
                     });
                 };
 
                 video.onerror = () => {
-                    clearTimeout(timeout);
+                    clearTimeout(timer);
                     cleanup();
-                    resolve({ file, compressed: false });
+                    reject(new Error("تعذر تحميل بيانات الفيديو."));
                 };
             });
         }
@@ -653,7 +804,7 @@
 
             const verifiedDuration = selectedVideoDuration ?? await getVideoDurationSeconds(selectedVideoFile);
             if (typeof verifiedDuration === "number" && Number.isFinite(verifiedDuration) && verifiedDuration > MAX_VIDEO_DURATION_SECONDS) {
-                showDurationError(
+                setBoxMessage(
                     "durationErrorPreview",
                     `مدة الفيديو (${formatDuration(verifiedDuration)}) تتجاوز الحد المسموح وهو 10 دقائق.`
                 );
@@ -667,10 +818,10 @@
             publishBtn.disabled = true;
             publishBtn.style.background = '#cccccc';
             progressContainer.style.display = 'block';
-            setProgress(15, 'جاري فحص حجم الفيديو...');
+            setProgress(15, 'جاري فحص دقة الفيديو...');
 
             try {
-                const { file: fileToUpload, compressed } = await compressVideoIfNeeded(selectedVideoFile);
+                const { file: fileToUpload, transcoded, height } = await transcodeTo750pIfNeeded(selectedVideoFile);
 
                 setProgress(62, 'جاري رفع ملف الفيديو...');
 
@@ -681,42 +832,23 @@
                     .slice(0, 40) || 'video';
                 const storagePath = `studio/${Date.now()}_${safeBase}.${safeExt}`;
 
-                let videoUrl = '';
-                let uploadResult = await supabaseClient.storage
+                const uploadResult = await supabaseClient.storage
                     .from(VIDEOS_BUCKET)
                     .upload(storagePath, fileToUpload, {
                         contentType: fileToUpload.type || 'video/mp4',
                         upsert: false
                     });
 
-                if (uploadResult.error && compressed && selectedVideoFile !== fileToUpload) {
-                    const origExt = (selectedVideoFile.name.split('.').pop() || 'mp4').replace(/[^a-zA-Z0-9]/g, '');
-                    const fallbackPath = `studio/${Date.now()}_orig_${safeBase}.${origExt}`;
-                    uploadResult = await supabaseClient.storage
-                        .from(VIDEOS_BUCKET)
-                        .upload(fallbackPath, selectedVideoFile, {
-                            contentType: selectedVideoFile.type || 'video/mp4',
-                            upsert: false
-                        });
-
-                    if (!uploadResult.error) {
-                        const { data: pubData } = supabaseClient.storage
-                            .from(VIDEOS_BUCKET)
-                            .getPublicUrl(fallbackPath);
-                        videoUrl = pubData?.publicUrl || '';
-                    }
-                } else if (!uploadResult.error) {
-                    const { data: publicUrlData } = supabaseClient.storage
-                        .from(VIDEOS_BUCKET)
-                        .getPublicUrl(storagePath);
-                    videoUrl = publicUrlData?.publicUrl || '';
-                }
-
                 if (uploadResult.error) {
                     alert("تعذر رفع الفيديو إلى التخزين: " + uploadResult.error.message);
                     resetPublishState();
                     return;
                 }
+
+                const { data: publicUrlData } = supabaseClient.storage
+                    .from(VIDEOS_BUCKET)
+                    .getPublicUrl(storagePath);
+                const videoUrl = publicUrlData?.publicUrl || '';
 
                 if (!videoUrl) {
                     alert("تعذر الحصول على رابط الفيديو.");
@@ -740,7 +872,8 @@
                 const extendedRecord = {
                     ...baseRecord,
                     storage_mode: "object_storage",
-                    compressed_sd: compressed,
+                    compressed_sd: transcoded,
+                    height: height || null,
                     duration: verifiedDuration ? Math.round(verifiedDuration) : null
                 };
 
@@ -748,7 +881,7 @@
                     .from(VIDEOS_TABLE)
                     .insert([extendedRecord]);
 
-                if (dbError && /compressed_sd|duration|storage_mode|schema cache/i.test(dbError.message || "")) {
+                if (dbError && /compressed_sd|duration|storage_mode|height|schema cache/i.test(dbError.message || "")) {
                     const retry = await supabaseClient
                         .from(VIDEOS_TABLE)
                         .insert([baseRecord]);
@@ -768,7 +901,7 @@
                 }, 600);
             } catch (err) {
                 console.error(err);
-                alert("حدث خطأ أثناء رفع الفيديو.");
+                alert(err?.message || "حدث خطأ أثناء معالجة أو رفع الفيديو.");
                 resetPublishState();
             }
         }
