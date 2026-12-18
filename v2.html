@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>منصة Zozen - مشغل الفيديو السحابي</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
@@ -38,17 +39,19 @@
         .sidebar a { margin-bottom: 35px; color: rgb(255, 136, 0); font-size: 26px; text-decoration: none; transition: 0.3s; display: flex; align-items: center; justify-content: center; }
         .sidebar a:hover { transform: scale(1.2); color: #ffe0b2; }
         .header-top { position: fixed; top: 0; left: 0; right: 80px; height: 80px; background: white; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-        .player-container { display: flex; gap: 25px; padding: 110px 40px 40px 110px; margin-right: 80px; direction: rtl; }
-        .suggestions-sidebar { width: 350px; flex-shrink: 0; display: flex; flex-direction: column; gap: 15px; }
-        .suggestion-title { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 5px; border-bottom: 2px solid orange; padding-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
-        .suggested-card { background: white; border-radius: 10px; overflow: hidden; display: flex; gap: 10px; padding: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); cursor: pointer; transition: 0.3s; border-right: 3px solid transparent; }
-        .suggested-card:hover { transform: scale(1.02); border-right: 3px solid orange; }
-        .suggested-thumb { width: 120px; aspect-ratio: 16/9; background: #000; object-fit: cover; border-radius: 5px; flex-shrink: 0; }
-        .suggested-info { display: flex; flex-direction: column; justify-content: center; flex-grow: 1; overflow: hidden; }
-        .suggested-video-title { font-weight: bold; font-size: 14px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .suggested-meta { font-size: 12px; color: orange; margin-top: 5px; }
-        .main-player-area { flex-grow: 1; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-        
+
+        .player-container {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            padding: 110px 40px 48px 40px;
+            margin-right: 80px;
+            direction: rtl;
+            max-width: 1160px;
+        }
+
+        .main-player-area { display: flex; flex-direction: column; gap: 20px; min-width: 0; width: 100%; }
+
         .video-box { background: transparent; padding: 0; border-radius: 0; box-shadow: none; }
         .main-video { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 12px; object-fit: contain; border: none; outline: none; display: block; }
         
@@ -83,14 +86,54 @@
         .comment-user-meta span { color: #999; font-size: 11px; font-weight: normal; margin-right: 5px; }
         .comment-text-body { font-size: 14px; color: #444; line-height: 1.4; word-break: break-word; }
 
+        .suggestions-sidebar {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+        }
+        .suggestion-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 4px;
+            border-bottom: 2px solid orange;
+            padding-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #suggestionsGrid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 14px;
+        }
+        .suggested-card {
+            background: #fafafa;
+            border-radius: 10px;
+            overflow: hidden;
+            display: flex;
+            gap: 10px;
+            padding: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            cursor: pointer;
+            transition: 0.25s;
+            border-right: 3px solid transparent;
+        }
+        .suggested-card:hover { transform: translateY(-2px); border-right: 3px solid orange; }
+        .suggested-thumb { width: 120px; aspect-ratio: 16/9; background: #000; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+        .suggested-info { display: flex; flex-direction: column; justify-content: center; flex-grow: 1; overflow: hidden; }
+        .suggested-video-title { font-weight: bold; font-size: 14px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .suggested-meta { font-size: 12px; color: orange; margin-top: 5px; }
+
         @media (max-width: 992px) {
             .player-container {
-                flex-direction: column;
                 padding: 100px 20px 90px 20px;
                 margin-right: 80px;
-            }
-            .suggestions-sidebar {
-                width: 100%;
             }
         }
 
@@ -117,11 +160,11 @@
                 padding: 0 16px;
             }
             .player-container {
-                flex-direction: column;
                 gap: 14px;
                 padding: 65px 0 88px 0;
                 margin: 0;
                 width: 100%;
+                max-width: 100%;
             }
             .main-player-area {
                 gap: 14px;
@@ -179,7 +222,11 @@
             .suggestions-sidebar {
                 width: 100%;
                 gap: 12px;
-                padding: 0 12px;
+                padding: 16px 12px;
+                border-radius: 0;
+            }
+            #suggestionsGrid {
+                grid-template-columns: 1fr;
             }
             .suggestion-title {
                 font-size: 16px;
@@ -204,17 +251,7 @@
     </div>
 
     <div class="player-container">
-        
-        <div class="suggestions-sidebar">
-            <div class="suggestion-title">
-                <span>مقترحات Zozen الذكية</span>
-                <i class="fas fa-robot" style="font-size: 14px; color: orange;"></i>
-            </div>
-            <div id="suggestionsGrid">جاري جلب المقترحات...</div>
-        </div>
-
         <div class="main-player-area">
-            
             <div class="video-box">
                 <video id="mainVideoPlayer" class="main-video" controls autoplay playsinline src="" ontimeupdate="checkViewProgress()" onended="checkViewProgress(true)"></video>
                 
@@ -255,12 +292,22 @@
 
                 <div id="commentsList" class="comments-list"></div>
             </div>
-
         </div>
 
+        <div class="suggestions-sidebar">
+            <div class="suggestion-title">
+                <span>الفيديوهات حسب الأكثر مشاهدة</span>
+                <i class="fas fa-fire" style="font-size: 14px; color: orange;"></i>
+            </div>
+            <div id="suggestionsGrid">جاري جلب الفيديوهات...</div>
+        </div>
     </div>
 
     <script>
+    const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
+    const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
     const VISUAL_VAULT_DB = "ZozenVideoVault_v1";
     const VISUAL_VAULT_STORE = "visual_media";
     const FALLBACK_SAMPLE_VIDEO = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4";
@@ -268,6 +315,31 @@
     let currentVideo = null;
     let viewCountedForCurrentSession = false;
     window.suggestedVideosList = [];
+
+    const normalizeHandle = (v = "") => String(v ?? "").trim().replace(/^@+/, "");
+
+    function getVideoViewsCount(v) {
+        const raw = v?.views ?? v?.views_count ?? v?.view_count ?? 0;
+        const parsed = parseInt(raw, 10);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    }
+
+    function getVideoTimestamp(v) {
+        if (v?.created_at) {
+            const t = Date.parse(v.created_at);
+            if (!Number.isNaN(t)) return t;
+        }
+        const idNum = Number(v?.id);
+        return Number.isFinite(idNum) ? idNum : 0;
+    }
+
+    function sortVideosByViewsDesc(list) {
+        return [...list].sort((a, b) => {
+            const viewsDiff = getVideoViewsCount(b) - getVideoViewsCount(a);
+            if (viewsDiff !== 0) return viewsDiff;
+            return getVideoTimestamp(b) - getVideoTimestamp(a);
+        });
+    }
 
     function generateDocId(url) {
         const key = String(url || currentVideo?.id || currentVideo?.title || 'default_video');
@@ -320,10 +392,102 @@
         return combined.filter(Boolean);
     }
 
+    async function fetchSupabaseVideosPool() {
+        if (!supabaseClient) return [];
+        try {
+            const { data, error } = await supabaseClient.from('videos').select('*');
+            if (!error && Array.isArray(data)) {
+                return data.filter(v => v && !v.is_buried);
+            }
+        } catch (_) {}
+        return [];
+    }
+
+    async function hydrateVideoOwnerFromSources(video) {
+        const rawHandle = normalizeHandle(
+            video.username || video.account || video.account_name || video.owner_username || video.author || ""
+        );
+        const rawDisplayName = String(
+            video.account_name || video.userName || video.displayName || video.author || ""
+        ).trim();
+        let ownerId = video.owner_id || video.user_id || null;
+        let pic = video.accountImg || video.avatar || video.profile_pic || "";
+
+        if (supabaseClient && (rawHandle || ownerId)) {
+            try {
+                let query = supabaseClient.from('accounts').select('*');
+                if (ownerId) {
+                    query = query.or(`id.eq.${ownerId},auth_id.eq.${ownerId}`);
+                } else {
+                    const withAt = `@${rawHandle}`;
+                    query = query.or(`username.ilike.${withAt},username.ilike.${rawHandle},account_name.ilike.${rawHandle}`);
+                }
+                const { data } = await query.limit(1);
+                const acc = Array.isArray(data) ? data[0] : null;
+                if (acc) {
+                    const accHandle = normalizeHandle(acc.username || rawHandle);
+                    const accDisplay = String(acc.account_name || acc.accountName || acc.name || rawDisplayName || accHandle).trim();
+                    pic = acc.avatar || acc.profile_pic || acc.pic || pic;
+                    ownerId = acc.id || ownerId;
+                    return {
+                        username: accHandle ? `@${accHandle}` : "@user",
+                        userName: accDisplay || "مستخدم",
+                        accountName: accHandle ? `@${accHandle}` : "@user",
+                        owner_id: ownerId,
+                        accountImg: pic
+                    };
+                }
+            } catch (_) {}
+        }
+
+        const localKeys = ["zeno_current_user", "currentUser", "zozen_v2_profile"];
+        let localFallback = null;
+        for (const k of localKeys) {
+            try {
+                const raw = localStorage.getItem(k);
+                if (!raw) continue;
+                const parsed = JSON.parse(raw);
+                if (parsed && (parsed.username || parsed.account_name || parsed.userName || parsed.name)) {
+                    localFallback = parsed;
+                    break;
+                }
+            } catch (_) {}
+        }
+
+        const finalHandle = normalizeHandle(
+            rawHandle || localFallback?.username || localFallback?.accountName || "user"
+        );
+        const finalDisplay = String(
+            rawDisplayName || localFallback?.account_name || localFallback?.userName || localFallback?.name || finalHandle || "مستخدم"
+        ).trim();
+        const finalPic = pic || localFallback?.avatar || localFallback?.userImg || 'https://via.placeholder.com/50/orange/white?text=User';
+
+        return {
+            username: `@${finalHandle}`,
+            userName: finalDisplay,
+            accountName: `@${finalHandle}`,
+            owner_id: ownerId,
+            accountImg: finalPic
+        };
+    }
+
     async function resolvePlayableVideoObject() {
-        const selected = JSON.parse(localStorage.getItem('selectedVideo') || 'null');
-        const pool = getAllAvailableVideos();
-        let candidate = selected || pool[0] || null;
+        const params = new URLSearchParams(window.location.search);
+        const queryId = params.get('id');
+
+        let candidate = JSON.parse(localStorage.getItem('selectedVideo') || 'null');
+        const localPool = getAllAvailableVideos();
+        const cloudPool = await fetchSupabaseVideosPool();
+        const mergedPool = sortVideosByViewsDesc([...cloudPool, ...localPool]);
+
+        if (queryId) {
+            const matched = mergedPool.find(v => String(v.id) === String(queryId));
+            if (matched) candidate = matched;
+        }
+
+        if (!candidate) {
+            candidate = mergedPool[0] || null;
+        }
 
         if (!candidate) {
             const vaultFallback = await getVaultMediaByRef("");
@@ -343,15 +507,33 @@
         const vaultSrc = ref ? await getVaultMediaByRef(ref) : "";
         const resolvedUrl = candidate.url || candidate.video_url || vaultSrc || (await getVaultMediaByRef("")) || FALLBACK_SAMPLE_VIDEO;
 
+        const owner = await hydrateVideoOwnerFromSources(candidate);
+
         return {
             ...candidate,
             url: resolvedUrl,
-            userName: candidate.userName || candidate.author || candidate.owner_username || "مستخدم",
-            accountName: candidate.accountName || (candidate.author ? `@${String(candidate.author).replace(/^@/, '')}` : "@user"),
+            username: owner.username,
+            userName: owner.userName,
+            accountName: owner.accountName,
+            owner_id: owner.owner_id,
+            accountImg: owner.accountImg,
             category: candidate.category || "عام",
-            views: parseInt(candidate.views) || 0,
-            likes: parseInt(candidate.likes) || 0
+            views: getVideoViewsCount(candidate),
+            likes: parseInt(candidate.likes, 10) || 0
         };
+    }
+
+    function syncProfileCacheForJndfsl(video) {
+        try {
+            const profilePayload = {
+                username: video.accountName,
+                account_name: video.userName,
+                userName: video.userName,
+                owner_id: video.owner_id || null,
+                pic: video.accountImg || ""
+            };
+            localStorage.setItem('zozen_v2_profile', JSON.stringify(profilePayload));
+        } catch (_) {}
     }
 
     let initialized = false;
@@ -369,6 +551,7 @@
     async function initPlayer() {
         currentVideo = await resolvePlayableVideoObject();
         localStorage.setItem('selectedVideo', JSON.stringify(currentVideo));
+        syncProfileCacheForJndfsl(currentVideo);
 
         if (window.firebaseTools && window.db && currentVideo.url) {
             try {
@@ -377,13 +560,13 @@
                 const docSnap = await window.firebaseTools.getDoc(docRef);
                 
                 if (docSnap.exists()) {
-                    currentVideo.views = docSnap.data().views || currentVideo.views || 0;
+                    currentVideo.views = Math.max(getVideoViewsCount(currentVideo), getVideoViewsCount(docSnap.data()));
                 } else {
                     await window.firebaseTools.setDoc(docRef, {
                         url: currentVideo.url,
                         title: currentVideo.title || '',
                         category: currentVideo.category || 'عام',
-                        views: parseInt(currentVideo.views) || 0
+                        views: getVideoViewsCount(currentVideo)
                     });
                 }
             } catch (e) {
@@ -394,7 +577,7 @@
         viewCountedForCurrentSession = false;
         renderMainVideo(currentVideo);
         recordUserInterest(currentVideo.category || 'عام');
-        loadRecommendations();
+        await loadRecommendations();
     }
 
     function renderMainVideo(video) {
@@ -407,7 +590,7 @@
         }
 
         document.getElementById('mainVideoTitle').innerText = video.title || 'مقطع Zozen';
-        document.getElementById('mainVideoViews').innerText = video.views || 0;
+        document.getElementById('mainVideoViews').innerText = getVideoViewsCount(video);
         document.getElementById('mainUserName').innerText = video.userName || 'مستخدم';
         document.getElementById('mainAccountName').innerText = video.accountName || '@user';
         
@@ -415,7 +598,13 @@
         document.getElementById('mainAccountImg').src = accountImgUrl;
 
         document.getElementById('accountLinkContainer').onclick = function() {
-            window.location.href = `jndfsl.html?account=${encodeURIComponent(video.accountName || '')}&username=${encodeURIComponent(video.userName || '')}`;
+            syncProfileCacheForJndfsl(video);
+            const q = new URLSearchParams({
+                account: video.accountName || '@user',
+                username: video.userName || 'مستخدم',
+                pic: accountImgUrl
+            });
+            window.location.href = `jndfsl.html?${q.toString()}`;
         };
 
         const likeBtn = document.getElementById('likeButton');
@@ -444,8 +633,17 @@
         if (watchRatio >= 0.5 || isEnded) {
             viewCountedForCurrentSession = true;
 
-            currentVideo.views = (parseInt(currentVideo.views) || 0) + 1;
+            currentVideo.views = getVideoViewsCount(currentVideo) + 1;
             document.getElementById('mainVideoViews').innerText = currentVideo.views;
+
+            if (supabaseClient && currentVideo.id !== undefined) {
+                try {
+                    await supabaseClient
+                        .from('videos')
+                        .update({ views: currentVideo.views })
+                        .eq('id', currentVideo.id);
+                } catch (_) {}
+            }
 
             if (window.firebaseTools && window.db) {
                 try {
@@ -463,6 +661,7 @@
             let allVideos = JSON.parse(localStorage.getItem('app_videos')) || [];
             allVideos = allVideos.map(v => v.url === currentVideo.url ? { ...v, views: currentVideo.views } : v);
             localStorage.setItem('app_videos', JSON.stringify(allVideos));
+            await loadRecommendations();
         }
     }
 
@@ -478,7 +677,7 @@
 
         const likeBtn = document.getElementById('likeButton');
         const likeCountSpan = document.getElementById('likeCount');
-        let currentLikes = parseInt(likeCountSpan.innerText);
+        let currentLikes = parseInt(likeCountSpan.innerText, 10) || 0;
         
         const currentUserData = JSON.parse(localStorage.getItem('currentUser')) || {};
         const currentViewer = currentUserData.userName || 'مستخدم';
@@ -510,35 +709,48 @@
         localStorage.setItem('app_videos', JSON.stringify(allVideos));
     }
 
-    function loadRecommendations() {
+    async function loadRecommendations() {
         const suggestionsGrid = document.getElementById('suggestionsGrid');
-        const allVideos = getAllAvailableVideos();
-        const userInterests = JSON.parse(localStorage.getItem('user_interests')) || {};
+        const cloudVideos = await fetchSupabaseVideosPool();
+        const localVideos = getAllAvailableVideos();
+        const sourceList = cloudVideos.length > 0 ? cloudVideos : localVideos;
 
-        let filtered = allVideos.filter(v => (v.url || v.id) !== (currentVideo ? (currentVideo.url || currentVideo.id) : ''));
-
-        filtered.sort((a, b) => {
-            let scoreA = (a.category === currentVideo.category ? 20 : 0) + (userInterests[a.category] || 0) + (a.views || 0);
-            let scoreB = (b.category === currentVideo.category ? 20 : 0) + (userInterests[b.category] || 0) + (b.views || 0);
-            return scoreB - scoreA;
+        const seen = new Set();
+        const uniqueVideos = sourceList.filter(v => {
+            const key = String(v?.id ?? `${v?.title || ''}|${v?.url || v?.video_url || v?.media_ref || ''}`);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
         });
 
-        window.suggestedVideosList = filtered;
+        const currentKey = String(currentVideo?.id ?? '');
+        const currentUrl = String(currentVideo?.url ?? '');
+
+        const filtered = uniqueVideos.filter(v => {
+            const sameId = currentKey && String(v?.id ?? '') === currentKey;
+            const sameUrl = currentUrl && String(v?.url ?? v?.video_url ?? '') === currentUrl;
+            return !(sameId && sameUrl) && !(currentKey && String(v?.id ?? '') === currentKey);
+        });
+
+        const sorted = sortVideosByViewsDesc(filtered);
+        window.suggestedVideosList = sorted;
 
         if (window.suggestedVideosList.length === 0) {
-            suggestionsGrid.innerHTML = "<p style='color: #999; font-size: 14px;'>لا توجد مقترحات أخرى حالياً.</p>";
+            suggestionsGrid.innerHTML = "<p style='color: #999; font-size: 14px;'>لا توجد فيديوهات أخرى في جدول videos حالياً.</p>";
             return;
         }
 
         suggestionsGrid.innerHTML = window.suggestedVideosList.map((v, index) => {
             const thumbSrc = v.url || v.video_url || FALLBACK_SAMPLE_VIDEO;
+            const viewsNum = getVideoViewsCount(v);
+            const ownerText = v.account_name || v.username || v.userName || v.author || 'مستخدم';
             return `
                 <div class="suggested-card" onclick="playSuggestedVideoByIndex(${index})">
                     <video class="suggested-thumb" src="${thumbSrc}#t=0.5" preload="metadata" muted></video>
                     <div class="suggested-info">
                         <span class="suggested-video-title">${v.title || 'بدون عنوان'}</span>
                         <span class="suggested-meta">
-                            <i class="fas fa-user" style="font-size: 10px;"></i> ${v.userName || v.author || 'مستخدم'} | المشاهدات: ${v.views || 0}
+                            <i class="fas fa-user" style="font-size: 10px;"></i> ${ownerText} | المشاهدات: ${viewsNum}
                         </span>
                     </div>
                 </div>
@@ -552,10 +764,11 @@
         
         localStorage.setItem('selectedVideo', JSON.stringify(videoObject));
         currentVideo = await resolvePlayableVideoObject();
+        syncProfileCacheForJndfsl(currentVideo);
         viewCountedForCurrentSession = false;
         renderMainVideo(currentVideo);
         recordUserInterest(currentVideo.category || 'عام');
-        loadRecommendations();
+        await loadRecommendations();
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>الملف الشخصي</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body {
       margin: 0;
@@ -45,7 +46,7 @@
     .container {
       margin-right: 80px;
       width: calc(100% - 100px);
-      max-width: 800px;
+      max-width: 860px;
       background: white;
       border-radius: 20px;
       padding: 30px;
@@ -102,6 +103,20 @@
       box-shadow: none;
     }
 
+    .audit-bar {
+      margin-top: 16px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      color: #7c2d12;
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+    }
+
     .tabs-bar {
       display: flex;
       justify-content: space-around;
@@ -148,6 +163,56 @@
       margin-bottom: 10px;
     }
 
+    .videos-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 16px;
+    }
+
+    .video-item {
+      background: #fffbf7;
+      border: 1px solid #efe4d8;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .video-item:hover {
+      transform: translateY(-3px);
+    }
+
+    .video-thumb-box {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #111827;
+      overflow: hidden;
+    }
+
+    .video-thumb-box img,
+    .video-thumb-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .video-item-body {
+      padding: 10px 12px;
+    }
+
+    .video-item-title {
+      font-weight: bold;
+      color: #333;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .video-item-owner {
+      font-size: 12px;
+      color: #888;
+    }
+
     .profile-posts-list {
       display: flex;
       flex-direction: column;
@@ -173,19 +238,23 @@
 <body>
 
   <div class="sidebar">
-    <a href="inndex.html"><i class="fas fa-house"></i></a>
+    <a href="index.html"><i class="fas fa-house"></i></a>
     <a href="profile2.html"><i class="fas fa-circle-user"></i></a>
     <a href="bell2.html"><i class="fas fa-bell"></i></a>
-    <a href="app.html"><i class="fas fa-external-link-alt"></i></a>
+    <a href="create.html"><i class="fas fa-external-link-alt"></i></a>
   </div>
 
   <div class="container">
     <div class="profile-header">
-      <img src="https://via.placeholder.com/150" class="profile-pic" id="pPic" alt="Avatar">
+      <img src="https://via.placeholder.com/150" class="profile-pic" id="pPic" alt="Avatar" onerror="this.src='https://via.placeholder.com/150'">
       <h2 class="profile-name" id="pName">اسم المستخدم</h2>
       <p class="profile-handle" id="pHandle">@username</p>
-      
       <button class="follow-btn" id="followBtn" onclick="toggleFollow()">متابعة</button>
+    </div>
+
+    <div class="audit-bar" id="videosAuditBar">
+      <span>فحص جدول videos: <strong>جاري الفحص...</strong></span>
+      <span id="auditStats"></span>
     </div>
 
     <div class="tabs-bar">
@@ -198,83 +267,313 @@
   </div>
 
   <script>
+    const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
+    const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+    const OWNER_FIELDS = [
+      "author",
+      "username",
+      "account",
+      "account_name",
+      "accountName",
+      "user_handle",
+      "channel",
+      "creator",
+      "owner_id",
+      "user_id"
+    ];
+
+    let currentUserName = "";
     let currentUserAccount = "";
+    let allowedPublisherKeys = new Set();
+    let videosAuditReport = null;
 
-    window.onload = () => {
+    const escapeHtml = (str = "") => String(str).replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+
+    const normalizeKey = (val = "") => String(val ?? "").trim().toLowerCase().replace(/^@+/, "");
+
+    window.onload = async () => {
       const params = new URLSearchParams(window.location.search);
-      const name = params.get('username') || "مستخدم مجهول";
-      const accountName = params.get('account') || "@unknown";
-      const pic = params.get('pic') || "https://via.placeholder.com/150";
+      const name = (params.get("username") || "").trim();
+      const accountName = (params.get("account") || "").trim();
+      const pic = params.get("pic") || "https://via.placeholder.com/150";
 
-      currentUserAccount = accountName;
+      currentUserName = name || "مستخدم مجهول";
+      currentUserAccount = accountName || "@unknown";
 
-      document.getElementById('pName').innerText = name;
-      document.getElementById('pHandle').innerText = accountName;
-      document.getElementById('pPic').src = pic;
+      document.getElementById("pName").innerText = currentUserName;
+      document.getElementById("pHandle").innerText = currentUserAccount;
+      document.getElementById("pPic").src = pic;
 
-      // تحديث زر المتابعة بناءً على حالة هذا الحساب المحددة في الـ LocalStorage
+      allowedPublisherKeys = await buildAllowedPublisherKeys(name, accountName);
       updateFollowButtonState();
 
-      switchTab('videos', document.querySelector('.tab-btn.active'));
+      await switchTab("videos", document.querySelector(".tab-btn.active"));
     };
 
-    // جلب قائمة الحسابات المتابَعة من المتصفح لمعرفة حالة هذا الحساب بالتحديد
+    async function buildAllowedPublisherKeys(rawName, rawAccount) {
+      const keys = new Set();
+      [rawAccount, rawName].forEach(v => {
+        const k = normalizeKey(v);
+        if (k && k !== "unknown" && k !== "مستخدم مجهول") keys.add(k);
+      });
+
+      if (!supabaseClient || keys.size === 0) return keys;
+
+      const terms = Array.from(new Set([rawAccount, rawName].map(s => String(s || "").trim()).filter(Boolean)));
+      for (const term of terms) {
+        const withAt = term.startsWith("@") ? term : `@${term}`;
+        const withoutAt = term.replace(/^@+/, "");
+        try {
+          const { data } = await supabaseClient
+            .from("accounts")
+            .select("*")
+            .or(`username.ilike.${withAt},username.ilike.${withoutAt},account_name.ilike.${term}`)
+            .limit(10);
+
+          if (Array.isArray(data)) {
+            data.forEach(acc => {
+              [acc.id, acc.username, acc.account_name, acc.accountName, acc.handle, acc.email].forEach(val => {
+                const k = normalizeKey(val);
+                if (k) keys.add(k);
+              });
+            });
+          }
+        } catch (_) {}
+      }
+      return keys;
+    }
+
+    // فحص جدول videos: الأعمدة، السجلات، الأخطاء، ونسبة كل فيديو لناشره
+    async function inspectAndFetchVideosTable() {
+      if (videosAuditReport) return videosAuditReport;
+
+      const report = {
+        ok: false,
+        source: "none",
+        error: null,
+        totalRows: 0,
+        buriedRows: 0,
+        unattributedRows: 0,
+        detectedColumns: [],
+        rows: [],
+        ownedRows: []
+      };
+
+      if (!supabaseClient) {
+        report.error = "تعذر تهيئة عميل Supabase";
+        videosAuditReport = report;
+        renderAuditBar(report);
+        return report;
+      }
+
+      try {
+        const { data, error } = await supabaseClient
+          .from("videos")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          // احتياط إذا لم يكن العمود created_at موجوداً في الجدول
+          const fallbackRes = await supabaseClient.from("videos").select("*");
+          if (fallbackRes.error) {
+            report.error = fallbackRes.error.message;
+          } else {
+            report.ok = true;
+            report.source = "supabase.videos";
+            report.rows = Array.isArray(fallbackRes.data) ? fallbackRes.data : [];
+          }
+        } else {
+          report.ok = true;
+          report.source = "supabase.videos";
+          report.rows = Array.isArray(data) ? data : [];
+        }
+      } catch (err) {
+        report.error = err?.message || "خطأ غير متوقع أثناء فحص جدول videos";
+      }
+
+      // فحص الأعمدة الموجودة فعلياً في جدول videos
+      const colSet = new Set();
+      report.rows.forEach(row => {
+        if (row && typeof row === "object") {
+          Object.keys(row).forEach(col => colSet.add(col));
+        }
+      });
+      report.detectedColumns = Array.from(colSet);
+
+      // فحص الملكية والدفن والسجلات غير المنسوبة
+      report.totalRows = report.rows.length;
+      const activeRows = report.rows.filter(v => {
+        if (!v) return false;
+        if (v.is_buried) {
+          report.buriedRows += 1;
+          return false;
+        }
+        const keys = getVideoPublisherKeys(v);
+        if (keys.length === 0) {
+          report.unattributedRows += 1;
+          return false;
+        }
+        return true;
+      });
+
+      report.ownedRows = activeRows.filter(v => belongsStrictlyToAccount(v));
+
+      console.table(report.rows.map(v => ({
+        id: v.id,
+        title: v.title,
+        author: v.author,
+        account_name: v.account_name,
+        username: v.username,
+        owner_id: v.owner_id,
+        owned: belongsStrictlyToAccount(v)
+      })));
+
+      videosAuditReport = report;
+      renderAuditBar(report);
+      return report;
+    }
+
+    function renderAuditBar(report) {
+      const bar = document.getElementById("videosAuditBar");
+      const stats = document.getElementById("auditStats");
+      if (!bar || !stats) return;
+
+      if (!report.ok) {
+        bar.innerHTML = `<span>فحص جدول videos: <strong>فشل (${escapeHtml(report.error || "خطأ")})</strong></span>`;
+        return;
+      }
+
+      const colsPreview = report.detectedColumns.slice(0, 6).join(", ") || "لا توجد أعمدة";
+      bar.firstElementChild.innerHTML = `فحص جدول videos: <strong>سليم</strong> (${report.totalRows} سجل)`;
+      stats.textContent = `خاصة بالحساب: ${report.ownedRows.length} | بدون ناشر: ${report.unattributedRows} | الأعمدة: ${colsPreview}`;
+    }
+
+    function getVideoPublisherKeys(video) {
+      if (!video || typeof video !== "object") return [];
+      return OWNER_FIELDS.map(field => normalizeKey(video[field])).filter(Boolean);
+    }
+
+    function belongsStrictlyToAccount(video) {
+      if (allowedPublisherKeys.size === 0) return false;
+      const videoKeys = getVideoPublisherKeys(video);
+      if (videoKeys.length === 0) return false;
+      return videoKeys.some(k => allowedPublisherKeys.has(k));
+    }
+
     function getFollowedAccounts() {
-      return JSON.parse(localStorage.getItem('followedAccounts')) || {};
+      try {
+        return JSON.parse(localStorage.getItem("followedAccounts")) || {};
+      } catch {
+        return {};
+      }
     }
 
     function updateFollowButtonState() {
       const followedList = getFollowedAccounts();
-      const btn = document.getElementById('followBtn');
-      
+      const btn = document.getElementById("followBtn");
       if (followedList[currentUserAccount] === true) {
         btn.innerText = "مشترك ✓";
-        btn.classList.add('subscribed');
+        btn.classList.add("subscribed");
       } else {
         btn.innerText = "متابعة";
-        btn.classList.remove('subscribed');
+        btn.classList.remove("subscribed");
       }
     }
 
     function toggleFollow() {
       const followedList = getFollowedAccounts();
-      
-      // عكس حالة المتابعة لهذا الحساب فقط
-      if (followedList[currentUserAccount] === true) {
-        followedList[currentUserAccount] = false;
-      } else {
-        followedList[currentUserAccount] = true;
-      }
-
-      localStorage.setItem('followedAccounts', JSON.stringify(followedList));
+      followedList[currentUserAccount] = !(followedList[currentUserAccount] === true);
+      localStorage.setItem("followedAccounts", JSON.stringify(followedList));
       updateFollowButtonState();
     }
 
-    function switchTab(tabName, element) {
-      const buttons = document.querySelectorAll('.tab-btn');
-      buttons.forEach(btn => btn.classList.remove('active'));
-      element.classList.add('active');
-
-      const contentBox = document.getElementById('tabContent');
-
-      if (tabName === 'videos') {
+    function renderVideosList(videos, emptyMessage) {
+      const contentBox = document.getElementById("tabContent");
+      if (!videos.length) {
         contentBox.innerHTML = `
           <div class="placeholder-tab-box">
             <i class="fas fa-video"></i>
-            <p>لا توجد فيديوهات منشورة حالياً لهذا الحساب.</p>
+            <p>${escapeHtml(emptyMessage)}</p>
           </div>
         `;
-      } else if (tabName === 'shorts') {
-        contentBox.innerHTML = `
-          <div class="placeholder-tab-box">
-            <i class="fas fa-bolt"></i>
-            <p>لا توجد فيديوهات قصيرة منشورة حالياً لهذا الحساب.</p>
+        return;
+      }
+
+      const cards = videos.map(v => {
+        const title = escapeHtml(v.title || "بدون عنوان");
+        const owner = escapeHtml(v.account_name || v.username || v.author || "حساب موثق");
+        const thumb = v.thumbnail || v.poster || "";
+        const src = v.url || v.video_url || "";
+        const isImg = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(thumb) || /^data:image\//i.test(thumb);
+        const mediaHtml = isImg
+          ? `<img src="${escapeHtml(thumb)}" alt="${title}" loading="lazy">`
+          : `<video src="${escapeHtml(src || thumb)}" preload="metadata" muted playsinline></video>`;
+
+        const targetUrl = v.id !== undefined ? `watch.html?id=${encodeURIComponent(v.id)}` : "";
+        const clickAttr = targetUrl ? `onclick="window.location.href='${targetUrl}'"` : "";
+
+        return `
+          <div class="video-item" ${clickAttr}>
+            <div class="video-thumb-box">${mediaHtml}</div>
+            <div class="video-item-body">
+              <div class="video-item-title">${title}</div>
+              <div class="video-item-owner">${owner}</div>
+            </div>
           </div>
         `;
-      } else if (tabName === 'posts') {
-        // فلترة المنشورات لعرض المنشورات الخاصة بهذا المعرّف (Account) فقط دون المنشورات العامة الأخرى!
-        const allPosts = JSON.parse(localStorage.getItem('myPosts')) || [];
-        const userPosts = allPosts.filter(p => p.accountName === currentUserAccount);
+      }).join("");
+
+      contentBox.innerHTML = `<div class="videos-grid">${cards}</div>`;
+    }
+
+    async function switchTab(tabName, element) {
+      const buttons = document.querySelectorAll(".tab-btn");
+      buttons.forEach(btn => btn.classList.remove("active"));
+      if (element) element.classList.add("active");
+
+      const contentBox = document.getElementById("tabContent");
+
+      if (tabName === "videos" || tabName === "shorts") {
+        contentBox.innerHTML = `<div class="placeholder-tab-box"><p>جاري فحص جدول الفيديوهات...</p></div>`;
+        const report = await inspectAndFetchVideosTable();
+
+        if (!report.ok) {
+          contentBox.innerHTML = `
+            <div class="placeholder-tab-box">
+              <i class="fas fa-triangle-exclamation"></i>
+              <p>تعذر قراءة جدول videos: ${escapeHtml(report.error || "خطأ غير معروف")}</p>
+            </div>
+          `;
+          return;
+        }
+
+        const owned = report.ownedRows;
+        const filtered = tabName === "shorts"
+          ? owned.filter(v => v.is_short === true || v.type === "short" || (Number(v.duration) > 0 && Number(v.duration) <= 60))
+          : owned;
+
+        renderVideosList(
+          filtered,
+          tabName === "shorts"
+            ? "لا توجد فيديوهات قصيرة منسوبة لهذا الحساب."
+            : "لا توجد فيديوهات منسوبة لهذا الحساب."
+        );
+      } else if (tabName === "posts") {
+        let allPosts = [];
+        try {
+          allPosts = JSON.parse(localStorage.getItem("myPosts")) || [];
+        } catch {
+          allPosts = [];
+        }
+
+        const userPosts = allPosts.filter(p => {
+          const postKeys = [p.accountName, p.account, p.username, p.author].map(normalizeKey).filter(Boolean);
+          return postKeys.some(k => allowedPublisherKeys.has(k));
+        });
 
         if (userPosts.length === 0) {
           contentBox.innerHTML = `
@@ -284,16 +583,12 @@
             </div>
           `;
         } else {
-          let postsHtml = '<div class="profile-posts-list">';
-          userPosts.forEach(post => {
-            postsHtml += `
-              <div class="mini-post-card">
-                <p class="mini-post-text">${post.text}</p>
-              </div>
-            `;
-          });
-          postsHtml += '</div>';
-          contentBox.innerHTML = postsHtml;
+          const postsHtml = userPosts.map(post => `
+            <div class="mini-post-card">
+              <p class="mini-post-text">${escapeHtml(post.text || "")}</p>
+            </div>
+          `).join("");
+          contentBox.innerHTML = `<div class="profile-posts-list">${postsHtml}</div>`;
         }
       }
     }

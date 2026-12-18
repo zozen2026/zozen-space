@@ -59,6 +59,18 @@
             margin-bottom: 8px;
             display: block;
         }
+        .publisher-badge {
+            background: #fff7ed;
+            border: 1px solid #fed7aa;
+            color: #9a3412;
+            padding: 10px 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
         input[type="text"], textarea {
             width: 100%;
             padding: 12px;
@@ -144,6 +156,11 @@
 <div class="container">
     <h3>نشر المنشور</h3>
 
+    <div class="publisher-badge" id="publisherBadge">
+        <span>الحساب الناشر: <strong id="publisherLabel">جاري التحقق...</strong></span>
+        <span id="handleLabel"></span>
+    </div>
+
     <div class="preview-box">
         <p id="msg">جاري سحب الفيديو...</p>
         <video id="pulledVideo" controls style="display: none;"></video>
@@ -194,15 +211,21 @@
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // مكان تخزين الفيديو المرئي (منفصل عن السحابة)
     const VISUAL_VAULT_DB = "ZozenVideoVault_v1";
     const VISUAL_VAULT_STORE = "visual_media";
     const PUBLISHED_VIDEOS_KEY = "all_published_videos";
     const HOME_SESSION_KEY = "zozen_home_session";
 
     let videoDataUrl = "";
-    let currentUsername = "default_user";
+    let publisherIdentity = {
+        username: "",
+        accountName: "",
+        displayAuthor: "default_user",
+        ownerId: null
+    };
     let selectedAudiences = [];
+
+    const normalizeHandle = (val = "") => String(val || "").trim().replace(/^@+/, "");
 
     function openVisualVaultDb() {
         return new Promise((resolve, reject) => {
@@ -233,21 +256,116 @@
         });
     }
 
-    function resolvePublisherUsername() {
-        const direct = localStorage.getItem("user_username");
-        if (direct && direct.trim()) return direct.trim();
-
+    function readLocalAccountCandidate() {
         const keys = ["zeno_current_user", "currentUser", "zeno_session_backup"];
         for (const key of keys) {
             try {
                 const raw = localStorage.getItem(key);
-                if (!raw) continue;
+                if (!raw || raw === "null" || raw === "undefined") continue;
                 const parsed = JSON.parse(raw);
-                const name = parsed?.username || parsed?.accountName || parsed?.name || parsed?.full_name || parsed?.email;
-                if (name) return String(name);
+                if (!parsed || typeof parsed !== "object") continue;
+
+                const username = normalizeHandle(parsed.username || parsed.handle || "");
+                const accountName = String(
+                    parsed.account_name || parsed.accountName || parsed.name || parsed.full_name || ""
+                ).trim();
+                const ownerId = parsed.id || parsed.user_id || null;
+
+                if (username || accountName || ownerId) {
+                    return {
+                        username: username || "",
+                        accountName: accountName || username || "",
+                        ownerId
+                    };
+                }
             } catch (_) {}
         }
-        return "default_user";
+
+        const direct = normalizeHandle(localStorage.getItem("user_username") || "");
+        return {
+            username: direct,
+            accountName: direct,
+            ownerId: null
+        };
+    }
+
+    async function resolvePublisherAccount() {
+        const candidate = readLocalAccountCandidate();
+        let authUser = null;
+
+        try {
+            const { data } = await supabaseClient.auth.getSession();
+            authUser = data?.session?.user || null;
+        } catch (_) {}
+
+        let matchedAccount = null;
+
+        if (authUser?.id) {
+            try {
+                const { data } = await supabaseClient
+                    .from("accounts")
+                    .select("*")
+                    .or(`id.eq.${authUser.id},auth_id.eq.${authUser.id}`)
+                    .limit(1);
+                if (Array.isArray(data) && data.length > 0) {
+                    matchedAccount = data[0];
+                }
+            } catch (_) {}
+        }
+
+        if (!matchedAccount && candidate.username) {
+            const withAt = `@${candidate.username}`;
+            try {
+                const { data } = await supabaseClient
+                    .from("accounts")
+                    .select("*")
+                    .or(`username.ilike.${withAt},username.ilike.${candidate.username}`)
+                    .limit(1);
+                if (Array.isArray(data) && data.length > 0) {
+                    matchedAccount = data[0];
+                }
+            } catch (_) {}
+        }
+
+        const resolvedUsername = normalizeHandle(
+            matchedAccount?.username ||
+            candidate.username ||
+            authUser?.user_metadata?.username ||
+            ""
+        );
+
+        const resolvedAccountName = String(
+            matchedAccount?.account_name ||
+            matchedAccount?.accountName ||
+            candidate.accountName ||
+            resolvedUsername ||
+            authUser?.email ||
+            ""
+        ).trim();
+
+        const resolvedOwnerId = matchedAccount?.id || candidate.ownerId || authUser?.id || null;
+        const displayAuthor = resolvedUsername ? `@${resolvedUsername}` : (resolvedAccountName || "default_user");
+
+        return {
+            username: resolvedUsername ? `@${resolvedUsername}` : "",
+            accountName: resolvedAccountName,
+            displayAuthor,
+            ownerId: resolvedOwnerId
+        };
+    }
+
+    function updatePublisherBadge() {
+        const labelEl = document.getElementById("publisherLabel");
+        const handleEl = document.getElementById("handleLabel");
+        if (!labelEl || !handleEl) return;
+
+        if (publisherIdentity.displayAuthor === "default_user") {
+            labelEl.textContent = "غير مسجل (افتراضي)";
+            handleEl.textContent = "";
+        } else {
+            labelEl.textContent = publisherIdentity.accountName || publisherIdentity.displayAuthor;
+            handleEl.textContent = publisherIdentity.username || "";
+        }
     }
 
     function addPublishedItemToHomeFeed(item) {
@@ -274,9 +392,10 @@
         }
     }
 
-    window.addEventListener("DOMContentLoaded", () => {
+    window.addEventListener("DOMContentLoaded", async () => {
         videoDataUrl = sessionStorage.getItem("capturedVideo") || "";
-        currentUsername = resolvePublisherUsername();
+        publisherIdentity = await resolvePublisherAccount();
+        updatePublisherBadge();
 
         const videoElement = document.getElementById("pulledVideo");
         const msg = document.getElementById("msg");
@@ -326,9 +445,8 @@
         const postId = Date.now();
         const mediaRef = `vault_${postId}_${Math.random().toString(36).slice(2, 8)}`;
 
-        // 1. حفظ الفيديو المرئي في مكان التخزين الآخر (IndexedDB) وليس في السحابة
         try {
-            await storeVisualMediaElsewhere(mediaRef, videoDataUrl, currentUsername);
+            await storeVisualMediaElsewhere(mediaRef, videoDataUrl, publisherIdentity.displayAuthor);
         } catch (vaultErr) {
             console.error("فشل حفظ الفيديو المرئي في التخزين الآخر:", vaultErr);
             alert("تعذر حفظ الفيديو المرئي في مساحة التخزين المخصصة.");
@@ -337,15 +455,17 @@
             return;
         }
 
-        // 2. تخزين النص والبيانات الوصفية فقط في السحابة (Supabase) بدون الفيديو المرئي
         const textOnlyCloudPayload = {
             title: title,
             description: desc,
-            author: currentUsername,
+            author: publisherIdentity.displayAuthor,
+            account_name: publisherIdentity.accountName || publisherIdentity.displayAuthor,
+            username: publisherIdentity.username || publisherIdentity.displayAuthor,
             media_ref: mediaRef,
             is_published: true
         };
 
+        if (publisherIdentity.ownerId) textOnlyCloudPayload.owner_id = publisherIdentity.ownerId;
         if (targetCountry) textOnlyCloudPayload.target_country = targetCountry;
         if (selectedAudiences.length > 0) textOnlyCloudPayload.target_audience = selectedAudiences;
         if (disableComments) textOnlyCloudPayload.disable_comments = true;
@@ -355,12 +475,12 @@
                 .from("videos")
                 .insert([textOnlyCloudPayload]);
 
-            // إذا لم تكن أعمدة مثل media_ref أو is_published مضافة بعد في جدول videos، نعيد المحاولة بالنصوص الأساسية فقط
             if (dbError) {
                 const minimalTextPayload = {
                     title: title,
                     description: desc,
-                    author: currentUsername
+                    author: publisherIdentity.displayAuthor,
+                    account_name: publisherIdentity.accountName || publisherIdentity.displayAuthor
                 };
                 if (targetCountry) minimalTextPayload.target_country = targetCountry;
                 if (selectedAudiences.length > 0) minimalTextPayload.target_audience = selectedAudiences;
@@ -381,12 +501,14 @@
                 return;
             }
 
-            // 3. تسجيل الفيديو كمنشور ليظهر في index.html ويشغّل الفيديو المرئي من التخزين الآخر
             addPublishedItemToHomeFeed({
                 id: postId,
                 title: title,
                 description: desc,
-                author: currentUsername,
+                author: publisherIdentity.displayAuthor,
+                account_name: publisherIdentity.accountName || publisherIdentity.displayAuthor,
+                username: publisherIdentity.username || publisherIdentity.displayAuthor,
+                owner_id: publisherIdentity.ownerId || null,
                 mediaRef: mediaRef,
                 storageType: "indexeddb_vault",
                 is_published: true,
