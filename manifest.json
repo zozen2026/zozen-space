@@ -1,6 +1,7 @@
 {
   "name": "Zozen",
   "short_name": "Zozen",
+  "id": "/zozen-space/index.html",
   "start_url": "/zozen-space/index.html",
   "scope": "/zozen-space/",
   "display": "standalone",
@@ -19,7 +20,7 @@
       "src": "/zozen-space/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     }
   ]
 }
