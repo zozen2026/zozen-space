@@ -103,12 +103,16 @@
             border-radius: 50px; 
             outline: none;
         }
-        .search-box i { 
-            position: absolute; 
-            right: 15px; 
-            top: 50%; 
-            transform: translateY(-50%); 
-            color: orange; 
+        .search-box button {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            color: orange;
         }
 
         .video-grid { 
@@ -262,11 +266,11 @@
             <img src=".png-image_16162666.png" alt="Logo" class="my-logo" onerror="this.style.display='none'">
         </div>
         <div class="search-box-wrapper">
-            <form action="search.html" method="GET" class="search-box">
-                <button type="submit" style="background: none; border: none; padding: 0; cursor: pointer; color: inherit;">
+            <form action="search.html" method="GET" class="search-box" id="searchForm">
+                <button type="submit" aria-label="بحث">
                     <i class="fas fa-search"></i>
                 </button>
-                <input type="text" name="query" placeholder="Search for a video...">
+                <input type="text" id="searchInput" name="query" placeholder="Search for a video..." autocomplete="off">
             </form>
         </div>
         <a href="profile.html" id="headerProfileLink" class="profile-fixed-btn" aria-label="إنشاء حساب أو البروفايل">
@@ -299,6 +303,32 @@
         }[ch]));
 
         const isSafeMediaUrl = (url = '') => /^(https?:\/\/|blob:|data:video\/|data:image\/|\.{0,2}\/)/i.test(String(url).trim());
+
+        function bindSearchNavigation() {
+            const searchForm = document.getElementById('searchForm');
+            const searchInput = document.getElementById('searchInput');
+            if (!searchForm || !searchInput) return;
+
+            searchForm.setAttribute('action', 'search.html');
+            searchForm.setAttribute('method', 'GET');
+
+            searchForm.addEventListener('submit', (event) => {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+
+                const query = searchInput.value.trim();
+                const targetUrl = query
+                    ? `search.html?query=${encodeURIComponent(query)}`
+                    : 'search.html';
+
+                try {
+                    localStorage.setItem('zozen_last_search_query', query);
+                    saveHomeSession({ lastSearchQuery: query });
+                } catch (_) {}
+
+                window.location.assign(targetUrl);
+            }, true);
+        }
 
         function openVisualVaultDb() {
             return new Promise((resolve) => {
@@ -601,6 +631,7 @@
         }
 
         window.addEventListener("DOMContentLoaded", async () => {
+            bindSearchNavigation();
             bindSidebarAccountNavigation();
             syncProfileLinks();
 
