@@ -7,12 +7,15 @@
 
     <!-- PWA / Manifest Links -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#ff8800">
+    <meta name="theme-color" content="#ff6600">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Zozen">
-    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <!-- Bolt Logo Favicon & Apple Touch Icon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ff6600'/%3E%3Cpath d='M294 84L138 282h104l-24 146 156-198H270l24-146z' fill='%23ffffff'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ff6600'/%3E%3Cpath d='M294 84L138 282h104l-24 146 156-198H270l24-146z' fill='%23ffffff'/%3E%3C/svg%3E">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
@@ -99,7 +102,16 @@
         .zozen-brand-top .zo-part { color: var(--accent-color); }
         .zozen-brand-top .zen-part { color: var(--success-color); }
 
-        .my-logo { width: 40px; height: 40px; object-fit: contain; }
+        .zozen-bolt-logo {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 3px 10px rgba(255, 102, 0, 0.25);
+        }
 
         .search-box { position: relative; width: 300px; }
         .search-box input {
@@ -299,7 +311,12 @@
 
     <div class="header-top">
         <div class="center-content">
-            <img src=".png-image_16162666.png" alt="Logo" class="my-logo" onerror="this.style.display='none'">
+            <span class="zozen-bolt-logo" aria-label="Zozen Logo">
+                <svg viewBox="0 0 512 512" width="40" height="40">
+                    <rect width="512" height="512" rx="112" fill="#ff6600"/>
+                    <path d="M294 84L138 282h104l-24 146 156-198H270l24-146z" fill="#ffffff"/>
+                </svg>
+            </span>
         </div>
         <div class="search-box-wrapper">
             <form action="search.html" method="GET" class="search-box" id="searchForm">
@@ -319,9 +336,9 @@
 
     <div class="video-grid" id="mainGrid"></div>
 
-    <button id="installAppBtn" class="install-app-btn" type="button">
+    <button id="installAppBtn" class="install-app-btn" type="button" style="display: none;">
         <i class="fas fa-download"></i>
-        <span>تثبيت التطبيق</span>
+        <span>تثبيت Zozen</span>
     </button>
 
     <script>
@@ -866,10 +883,41 @@
             }
         }
 
-        // PWA Service Worker & Install Prompt
-        (function initPwaInstall() {
-            let deferredPrompt = null;
+        // PWA Service Worker & Install Button (auto-hides inside installed app)
+        (function initZozenInstallButton() {
             const installBtn = document.getElementById("installAppBtn");
+            let deferredPrompt = null;
+
+            function isRunningAsInstalledApp() {
+                const standaloneDisplay =
+                    window.matchMedia("(display-mode: standalone)").matches ||
+                    window.matchMedia("(display-mode: fullscreen)").matches ||
+                    window.matchMedia("(display-mode: minimal-ui)").matches;
+                const iosStandalone = window.navigator.standalone === true;
+                const androidTwa = document.referrer.startsWith("android-app://");
+                return standaloneDisplay || iosStandalone || androidTwa;
+            }
+
+            function hideInstallButton() {
+                if (!installBtn) return;
+                installBtn.style.display = "none";
+                installBtn.setAttribute("hidden", "true");
+            }
+
+            if (isRunningAsInstalledApp()) {
+                hideInstallButton();
+                return;
+            }
+
+            const displayModeQuery = window.matchMedia("(display-mode: standalone)");
+            const onDisplayModeChange = () => {
+                if (isRunningAsInstalledApp()) hideInstallButton();
+            };
+            if (typeof displayModeQuery.addEventListener === "function") {
+                displayModeQuery.addEventListener("change", onDisplayModeChange);
+            } else if (typeof displayModeQuery.addListener === "function") {
+                displayModeQuery.addListener(onDisplayModeChange);
+            }
 
             if ("serviceWorker" in navigator) {
                 window.addEventListener("load", () => {
@@ -880,9 +928,16 @@
             }
 
             window.addEventListener("beforeinstallprompt", (event) => {
+                if (isRunningAsInstalledApp()) {
+                    hideInstallButton();
+                    return;
+                }
                 event.preventDefault();
                 deferredPrompt = event;
-                if (installBtn) installBtn.style.display = "inline-flex";
+                if (installBtn) {
+                    installBtn.removeAttribute("hidden");
+                    installBtn.style.display = "inline-flex";
+                }
             });
 
             if (installBtn) {
@@ -891,13 +946,13 @@
                     deferredPrompt.prompt();
                     await deferredPrompt.userChoice;
                     deferredPrompt = null;
-                    installBtn.style.display = "none";
+                    hideInstallButton();
                 });
             }
 
             window.addEventListener("appinstalled", () => {
                 deferredPrompt = null;
-                if (installBtn) installBtn.style.display = "none";
+                hideInstallButton();
             });
         })();
     </script>
