@@ -195,13 +195,12 @@
                     <span id="progressText" class="progress-text">0%</span>
                 </div>
 
-                <button id="finalPublishBtn" onclick="uploadVideoToCloud()" class="final-publish-btn">نشر الفيديو إلى جدول Videos</button>
+                <button id="finalPublishBtn" onclick="uploadVideoToCloud()" class="final-publish-btn">حفظ النص سحابياً والفيديو محلياً</button>
             </div>
         </div>
     </div>
 
     <script>
-        // تأمين زر علامة البيت للانتقال المباشر إلى /index.html ومنع أي تحويل لـ inndex
         document.addEventListener("DOMContentLoaded", function () {
             const homeBtn = document.getElementById("homeNavBtn");
             if (homeBtn) {
@@ -214,15 +213,45 @@
             }
         });
 
-        // إعدادات Supabase
         const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        const VIDEOS_BUCKET = "videos";
         const VIDEOS_TABLE = "videos";
+        const IDB_NAME = "ZozenLocalVault";
+        const IDB_STORE = "raw_videos";
 
         let selectedVideoFile = null;
+
+        function openVaultDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) {
+                        db.createObjectStore(IDB_STORE, { keyPath: "id" });
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function saveRawVideoLocally(id, file) {
+            const db = await openVaultDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(IDB_STORE, "readwrite");
+                tx.objectStore(IDB_STORE).put({
+                    id,
+                    blob: file,
+                    name: file.name,
+                    type: file.type || "video/mp4",
+                    savedAt: Date.now()
+                });
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        }
 
         function showWarningModal() {
             document.getElementById('warningModal').style.display = 'flex';
@@ -342,48 +371,20 @@
             publishBtn.disabled = true;
             publishBtn.style.background = '#cccccc';
             progressContainer.style.display = 'block';
-            setProgress(20, 'جاري رفع الفيديو إلى Supabase...');
+            setProgress(35, 'جاري حفظ الفيديو الخام محلياً...');
 
             try {
-                const safeExt = (selectedVideoFile.name.split('.').pop() || 'mp4').replace(/[^a-zA-Z0-9]/g, '');
-                const safeBase = selectedVideoFile.name
-                    .replace(/\.[^/.]+$/, '')
-                    .replace(/[^a-zA-Z0-9_-]/g, '_')
-                    .slice(0, 40) || 'video';
-                const storagePath = `studio/${Date.now()}_${safeBase}.${safeExt}`;
+                const localId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+                await saveRawVideoLocally(localId, selectedVideoFile);
 
-                const { error: uploadError } = await supabaseClient.storage
-                    .from(VIDEOS_BUCKET)
-                    .upload(storagePath, selectedVideoFile, {
-                        contentType: selectedVideoFile.type || 'video/mp4',
-                        upsert: false
-                    });
-
-                if (uploadError) {
-                    alert("فشل رفع ملف الفيديو إلى تخزين Supabase: " + uploadError.message);
-                    resetPublishState();
-                    return;
-                }
-
-                setProgress(70, 'جاري حفظ البيانات في جدول Videos...');
-
-                const { data: publicUrlData } = supabaseClient.storage
-                    .from(VIDEOS_BUCKET)
-                    .getPublicUrl(storagePath);
-
-                const videoUrl = publicUrlData?.publicUrl || '';
-                if (!videoUrl) {
-                    alert("تعذر الحصول على رابط الفيديو من Supabase.");
-                    resetPublishState();
-                    return;
-                }
-
+                setProgress(75, 'جاري حفظ نص الفيديو في السحابة...');
                 const currentUser = localStorage.getItem('user_email') || 'User';
 
-                const videoData = {
+                // نصوص فقط إلى جدول videos دون رفع الملف الخام إلى السحابة
+                const videoTextRecord = {
                     title: title,
-                    url: videoUrl,
-                    video_url: videoUrl,
+                    local_id: localId,
+                    storage_mode: "local_vault",
                     author: currentUser,
                     username: currentUser,
                     created_at: new Date().toISOString()
@@ -391,34 +392,38 @@
 
                 const { error: dbError } = await supabaseClient
                     .from(VIDEOS_TABLE)
-                    .insert([videoData]);
+                    .insert([videoTextRecord]);
 
                 if (dbError) {
-                    alert("خطأ في حفظ البيانات بجدول Videos في Supabase: " + dbError.message);
+                    alert("خطأ في حفظ نص الفيديو في Supabase: " + dbError.message);
                     resetPublishState();
                     return;
                 }
 
                 try {
+                    const localEntry = {
+                        ...videoTextRecord,
+                        fileName: selectedVideoFile.name
+                    };
                     let localVideos = JSON.parse(localStorage.getItem('videos') || '[]');
-                    localVideos.unshift(videoData);
+                    localVideos.unshift(localEntry);
                     localStorage.setItem('videos', JSON.stringify(localVideos));
 
                     let localUploaded = JSON.parse(localStorage.getItem('uploadedVideos') || '[]');
-                    localUploaded.unshift(videoData);
+                    localUploaded.unshift(localEntry);
                     localStorage.setItem('uploadedVideos', JSON.stringify(localUploaded));
                 } catch (e) {
                     console.error("LocalStorage Save Error:", e);
                 }
 
-                setProgress(100, 'تم النشر بنجاح!');
+                setProgress(100, 'تم الحفظ بنجاح!');
 
                 setTimeout(() => {
                     window.location.replace("/index.html");
                 }, 600);
             } catch (err) {
                 console.error(err);
-                alert("حدث خطأ أثناء رفع الفيديو.");
+                alert("حدث خطأ أثناء حفظ الفيديو محلياً أو إرسال النص.");
                 resetPublishState();
             }
         }
