@@ -289,6 +289,8 @@
         const SESSION_STORAGE_KEY = "zozen_home_session";
         const VISUAL_VAULT_DB = "ZozenVideoVault_v1";
         const VISUAL_VAULT_STORE = "visual_media";
+        const LOCAL_VAULT_DB = "ZozenLocalVault";
+        const LOCAL_VAULT_STORE = "raw_videos";
 
         let supabaseClient = null;
         if (window.supabase) {
@@ -304,6 +306,24 @@
 
         const isSafeMediaUrl = (url = '') => /^(https?:\/\/|blob:|data:video\/|data:image\/|\.{0,2}\/)/i.test(String(url).trim());
 
+        function resolveVideoRef(row) {
+            return row?.media_ref || row?.mediaRef || row?.local_id || "";
+        }
+
+        function navigateToSearch(rawQuery = "") {
+            const query = String(rawQuery || "").trim();
+            const targetUrl = query
+                ? `search.html?query=${encodeURIComponent(query)}`
+                : "search.html";
+
+            try {
+                localStorage.setItem("zozen_last_search_query", query);
+                saveHomeSession({ lastSearchQuery: query });
+            } catch (_) {}
+
+            window.location.assign(targetUrl);
+        }
+
         function bindSearchNavigation() {
             const searchForm = document.getElementById('searchForm');
             const searchInput = document.getElementById('searchInput');
@@ -315,32 +335,32 @@
             searchForm.addEventListener('submit', (event) => {
                 event.preventDefault();
                 event.stopImmediatePropagation();
+                navigateToSearch(searchInput.value);
+            }, true);
 
-                const query = searchInput.value.trim();
-                const targetUrl = query
-                    ? `search.html?query=${encodeURIComponent(query)}`
-                    : 'search.html';
-
-                try {
-                    localStorage.setItem('zozen_last_search_query', query);
-                    saveHomeSession({ lastSearchQuery: query });
-                } catch (_) {}
-
-                window.location.assign(targetUrl);
+            document.addEventListener('submit', (event) => {
+                const form = event.target;
+                if (!form || !(form.id === 'searchForm' || form.classList?.contains('search-box') || form.querySelector?.('input[name="query"]'))) {
+                    return;
+                }
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                const input = form.querySelector('input[name="query"], #searchInput');
+                navigateToSearch(input ? input.value : '');
             }, true);
         }
 
-        function openVisualVaultDb() {
+        function openIndexedDbStore(dbName, storeName) {
             return new Promise((resolve) => {
                 if (!window.indexedDB) {
                     resolve(null);
                     return;
                 }
-                const req = indexedDB.open(VISUAL_VAULT_DB, 1);
+                const req = indexedDB.open(dbName, 1);
                 req.onupgradeneeded = (e) => {
                     const db = e.target.result;
-                    if (!db.objectStoreNames.contains(VISUAL_VAULT_STORE)) {
-                        db.createObjectStore(VISUAL_VAULT_STORE, { keyPath: "mediaRef" });
+                    if (!db.objectStoreNames.contains(storeName)) {
+                        db.createObjectStore(storeName, { keyPath: dbName === LOCAL_VAULT_DB ? "id" : "mediaRef" });
                     }
                 };
                 req.onsuccess = () => resolve(req.result);
@@ -350,14 +370,32 @@
 
         async function getVaultMediaByRef(mediaRef) {
             if (!mediaRef) return "";
-            const db = await openVisualVaultDb();
-            if (!db) return "";
-            return new Promise((resolve) => {
-                const tx = db.transaction(VISUAL_VAULT_STORE, "readonly");
-                const req = tx.objectStore(VISUAL_VAULT_STORE).get(mediaRef);
-                req.onsuccess = () => resolve(req.result?.mediaData || "");
-                req.onerror = () => resolve("");
-            });
+
+            const visualDb = await openIndexedDbStore(VISUAL_VAULT_DB, VISUAL_VAULT_STORE);
+            if (visualDb && visualDb.objectStoreNames.contains(VISUAL_VAULT_STORE)) {
+                const visualSrc = await new Promise((resolve) => {
+                    const tx = visualDb.transaction(VISUAL_VAULT_STORE, "readonly");
+                    const req = tx.objectStore(VISUAL_VAULT_STORE).get(mediaRef);
+                    req.onsuccess = () => resolve(req.result?.mediaData || "");
+                    req.onerror = () => resolve("");
+                });
+                if (visualSrc) return visualSrc;
+            }
+
+            const localDb = await openIndexedDbStore(LOCAL_VAULT_DB, LOCAL_VAULT_STORE);
+            if (localDb && localDb.objectStoreNames.contains(LOCAL_VAULT_STORE)) {
+                return await new Promise((resolve) => {
+                    const tx = localDb.transaction(LOCAL_VAULT_STORE, "readonly");
+                    const req = tx.objectStore(LOCAL_VAULT_STORE).get(mediaRef);
+                    req.onsuccess = () => {
+                        const blob = req.result?.blob;
+                        resolve(blob ? URL.createObjectURL(blob) : "");
+                    };
+                    req.onerror = () => resolve("");
+                });
+            }
+
+            return "";
         }
 
         function formatDuration(rawDuration) {
@@ -584,7 +622,7 @@
                 const safeTitle = escapeHtml(post.title || 'Untitled');
                 const safeAuthor = escapeHtml(post.author || 'User');
                 const safeId = escapeHtml(post.id ?? i);
-                const safeMediaRef = escapeHtml(post.mediaRef || post.media_ref || '');
+                const safeMediaRef = escapeHtml(resolveVideoRef(post));
                 const durationId = `dur_${i}_${String(post.id ?? i).replace(/[^a-zA-Z0-9_-]/g, '')}`;
                 const initialDuration = escapeHtml(formatDuration(post.duration));
 
@@ -674,9 +712,10 @@
                     let { data, error } = await supabaseClient.from('videos').select('*');
                     if (!error && data && data.length > 0) {
                         posts = data.map((row, idx) => {
+                            const rowRef = resolveVideoRef(row);
                             const matchedLocal = Array.isArray(localPosts)
                                 ? localPosts.find(lp =>
-                                    (row.media_ref && lp.mediaRef && String(row.media_ref) === String(lp.mediaRef)) ||
+                                    (rowRef && resolveVideoRef(lp) && String(rowRef) === String(resolveVideoRef(lp))) ||
                                     (row.title && lp.title && String(row.title) === String(lp.title) && String(row.author || '') === String(lp.author || ''))
                                   )
                                 : null;
@@ -684,7 +723,7 @@
                                 ...matchedLocal,
                                 ...row,
                                 id: row.id ?? matchedLocal?.id ?? idx,
-                                mediaRef: row.media_ref || matchedLocal?.mediaRef || '',
+                                mediaRef: rowRef || resolveVideoRef(matchedLocal),
                                 url: row.url || row.video_url || matchedLocal?.url || '',
                                 originalIndex: idx
                             };
@@ -702,7 +741,7 @@
                     title: post.title || "Untitled",
                     author: post.author || "User",
                     url: post.url || post.video_url || '',
-                    mediaRef: post.mediaRef || post.media_ref || '',
+                    mediaRef: resolveVideoRef(post),
                     thumbnail: post.thumbnail || post.poster || '',
                     duration: post.duration || '',
                     views: post.views !== undefined ? post.views : Math.floor(Math.random() * 120),
@@ -763,7 +802,7 @@
                 globalPosts[index] ||
                 { id: videoId || index, title: 'مقطع Zozen', author: 'User' };
 
-            const ref = chosenVideo.mediaRef || chosenVideo.media_ref || '';
+            const ref = resolveVideoRef(chosenVideo);
             const vaultUrl = ref ? await getVaultMediaByRef(ref) : '';
             const payloadToStore = {
                 ...chosenVideo,
