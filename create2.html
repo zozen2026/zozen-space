@@ -16,6 +16,7 @@
             margin: 0;
             padding: 0;
             font-family: Arial, sans-serif;
+            overflow-x: hidden;
         }
 
         .sidebar { 
@@ -146,15 +147,44 @@
         .progress-bar-container { display: none; width: 100%; background-color: #eee; border-radius: 8px; overflow: hidden; margin-bottom: 12px; height: 20px; position: relative; }
         .progress-bar-fill { height: 100%; background-color: #4CAF50; width: 0%; transition: width 0.2s; }
         .progress-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 11px; font-weight: bold; color: #333; }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                top: auto;
+                bottom: 0;
+                right: 0;
+                left: 0;
+                width: 100%;
+                height: 66px;
+                flex-direction: row;
+                justify-content: space-around;
+                align-items: center;
+                padding-top: 0;
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+                box-shadow: 0 -2px 10px rgba(0,0,0,0.14);
+            }
+            .sidebar a {
+                margin-bottom: 0;
+                font-size: 22px;
+                padding: 8px 12px;
+            }
+            .right-sidebar {
+                margin: 28px 18px 14px 18px;
+                max-width: calc(100% - 36px);
+            }
+            .publish-studio-container {
+                margin: 10px 18px 98px 18px;
+            }
+        }
     </style>
 </head>
 <body>
 
     <div class="sidebar">
-        <a href="/index.html" id="homeNavBtn" title="الرئيسية"><i class="fas fa-home"></i></a>
-        <a href="profile2.html"><i class="fas fa-user-circle profile-icon"></i></a>
-        <a href="bell2.html"><i class="fas fa-bell"></i></a>
-        <a href="create2.html"><div class="create-icon-container"><i class="fas fa-external-link-alt"></i></div></a>
+        <a href="index.html" id="homeNavBtn" title="الرئيسية"><i class="fas fa-home"></i></a>
+        <a href="profile2.html" title="البروفايل"><i class="fas fa-user-circle profile-icon"></i></a>
+        <a href="bell2.html" title="الإشعارات"><i class="fas fa-bell"></i></a>
+        <a href="create2.html" title="إنشاء"><div class="create-icon-container"><i class="fas fa-external-link-alt"></i></div></a>
     </div>
 
     <div class="right-sidebar">
@@ -242,12 +272,11 @@
         document.addEventListener("DOMContentLoaded", function () {
             const homeBtn = document.getElementById("homeNavBtn");
             if (homeBtn) {
-                homeBtn.setAttribute("href", "/index.html");
+                homeBtn.setAttribute("href", "index.html");
                 homeBtn.addEventListener("click", function (e) {
                     e.preventDefault();
-                    e.stopImmediatePropagation();
-                    window.location.replace("/index.html");
-                }, true);
+                    window.location.href = "index.html";
+                });
             }
         });
 
@@ -257,8 +286,8 @@
 
         const VIDEOS_BUCKET = "videos";
         const VIDEOS_TABLE = "videos";
-        const MAX_VIDEO_DURATION_SECONDS = 600; // 10 دقائق
-        const COMPRESS_THRESHOLD_BYTES = 45 * 1024 * 1024; // فوق 45MB يتم تقليص الدقة تلقائياً
+        const MAX_VIDEO_DURATION_SECONDS = 600;
+        const COMPRESS_THRESHOLD_BYTES = 45 * 1024 * 1024;
 
         let selectedVideoFile = null;
         let selectedVideoDuration = null;
@@ -480,7 +509,6 @@
             return localStorage.getItem('user_email') || 'User';
         }
 
-        // تقليص تلقائي للفيديوهات الكبيرة من HD إلى دقة أقل عبر Canvas + MediaRecorder
         async function compressVideoIfNeeded(file) {
             if (!file || file.size <= COMPRESS_THRESHOLD_BYTES) {
                 return { file, compressed: false };
@@ -582,9 +610,7 @@
                         rafId = requestAnimationFrame(drawFrame);
                     };
 
-                    video.onplay = () => {
-                        drawFrame();
-                    };
+                    video.onplay = () => { drawFrame(); };
                     video.onended = () => {
                         if (rafId) cancelAnimationFrame(rafId);
                         if (recorder.state !== "inactive") recorder.stop();
@@ -655,52 +681,79 @@
                     .slice(0, 40) || 'video';
                 const storagePath = `studio/${Date.now()}_${safeBase}.${safeExt}`;
 
-                const { error: uploadError } = await supabaseClient.storage
+                let videoUrl = '';
+                let uploadResult = await supabaseClient.storage
                     .from(VIDEOS_BUCKET)
                     .upload(storagePath, fileToUpload, {
                         contentType: fileToUpload.type || 'video/mp4',
                         upsert: false
                     });
 
-                if (uploadError) {
-                    alert(
-                        "تعذر رفع الفيديو إلى التخزين (قد يكون حجمه أكبر من حد الـ Bucket في Supabase): " +
-                        uploadError.message
-                    );
+                if (uploadResult.error && compressed && selectedVideoFile !== fileToUpload) {
+                    const origExt = (selectedVideoFile.name.split('.').pop() || 'mp4').replace(/[^a-zA-Z0-9]/g, '');
+                    const fallbackPath = `studio/${Date.now()}_orig_${safeBase}.${origExt}`;
+                    uploadResult = await supabaseClient.storage
+                        .from(VIDEOS_BUCKET)
+                        .upload(fallbackPath, selectedVideoFile, {
+                            contentType: selectedVideoFile.type || 'video/mp4',
+                            upsert: false
+                        });
+
+                    if (!uploadResult.error) {
+                        const { data: pubData } = supabaseClient.storage
+                            .from(VIDEOS_BUCKET)
+                            .getPublicUrl(fallbackPath);
+                        videoUrl = pubData?.publicUrl || '';
+                    }
+                } else if (!uploadResult.error) {
+                    const { data: publicUrlData } = supabaseClient.storage
+                        .from(VIDEOS_BUCKET)
+                        .getPublicUrl(storagePath);
+                    videoUrl = publicUrlData?.publicUrl || '';
+                }
+
+                if (uploadResult.error) {
+                    alert("تعذر رفع الفيديو إلى التخزين: " + uploadResult.error.message);
                     resetPublishState();
                     return;
                 }
 
-                setProgress(82, 'جاري حفظ البيانات في جدول videos...');
-
-                const { data: publicUrlData } = supabaseClient.storage
-                    .from(VIDEOS_BUCKET)
-                    .getPublicUrl(storagePath);
-
-                const videoUrl = publicUrlData?.publicUrl || '';
                 if (!videoUrl) {
                     alert("تعذر الحصول على رابط الفيديو.");
                     resetPublishState();
                     return;
                 }
 
+                setProgress(82, 'جاري حفظ البيانات في جدول videos...');
+
                 const currentUser = resolvePublisherName();
 
-                const videoRecord = {
+                const baseRecord = {
                     title: title,
                     url: videoUrl,
                     video_url: videoUrl,
-                    storage_mode: "object_storage",
-                    compressed_sd: compressed,
                     author: currentUser,
                     username: currentUser,
-                    duration: verifiedDuration ? Math.round(verifiedDuration) : null,
                     created_at: new Date().toISOString()
                 };
 
-                const { error: dbError } = await supabaseClient
+                const extendedRecord = {
+                    ...baseRecord,
+                    storage_mode: "object_storage",
+                    compressed_sd: compressed,
+                    duration: verifiedDuration ? Math.round(verifiedDuration) : null
+                };
+
+                let { error: dbError } = await supabaseClient
                     .from(VIDEOS_TABLE)
-                    .insert([videoRecord]);
+                    .insert([extendedRecord]);
+
+                if (dbError && /compressed_sd|duration|storage_mode|schema cache/i.test(dbError.message || "")) {
+                    const retry = await supabaseClient
+                        .from(VIDEOS_TABLE)
+                        .insert([baseRecord]);
+                    dbError = retry.error;
+                }
 
                 if (dbError) {
                     alert("خطأ في حفظ البيانات بجدول videos: " + dbError.message);
@@ -711,7 +764,7 @@
                 setProgress(100, 'تم النشر بنجاح!');
 
                 setTimeout(() => {
-                    window.location.replace("/index.html");
+                    window.location.href = "index.html";
                 }, 600);
             } catch (err) {
                 console.error(err);
