@@ -1,17 +1,32 @@
 {
-  "name": "Zozen Store",
+  "name": "Zozen",
   "short_name": "Zozen",
-  "start_url": "/",
+  "description": "Direct APK & AAB Packages Hub",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#ffffff",
-  "description": "Direct APK & AAB Packages Hub",
+  "theme_color": "#ff6600",
+  "dir": "rtl",
+  "lang": "ar",
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/226/226770.png",
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     }
   ]
 }
