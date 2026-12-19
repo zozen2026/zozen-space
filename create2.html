@@ -157,7 +157,7 @@
         .ok-btn { background: #cccccc; color: #fff; border: none; padding: 10px 25px; border-radius: 6px; cursor: not-allowed; font-weight: bold; width: 100%; }
 
         .publish-preview-step { display: none; margin-top: 15px; text-align: right; }
-        .preview-video-element { width: 100%; max-height: 200px; border-radius: 8px; background: #000; margin-bottom: 12px; }
+        .preview-video-element { width: 100%; max-height: 200px; border-radius: 8px; background: #000; margin-bottom: 12px; display: none; }
         .video-title-input { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 12px; outline: none; font-family: inherit; }
         .video-title-input:focus { border-color: #4CAF50; }
         .final-publish-btn { background: #4CAF50; color: #fff; border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; font-size: 15px; }
@@ -292,12 +292,12 @@
 
             <div class="duration-notice">
                 <i class="fas fa-bolt"></i>
-                <strong>رفع سريع ومباشر:</strong> الحد الأقصى للمدة هو <strong>40 دقيقة</strong>. يتم رفع الفيديو مباشرة بدقته الأصلية دون تحويل أو تأخير في المتصفح.
+                <strong>نشر عام حتى 40 دقيقة:</strong> ارفع الملف مباشرة إذا كان ضمن حد التخزين، أو الصق <strong>رابط فيديو خارجي مباشر</strong> لفيديوهات 12–40 دقيقة دون تأخير أو رفض.
             </div>
 
             <div id="permissionButtons" class="permission-buttons">
                 <button type="button" onclick="handlePermissionYes()" class="btn-yes">نعم</button>
-                <button type="button" onclick="closeWarningModal()" class="btn-no">لا</button>
+                <button type="button" onclick="openExternalLinkMode()" class="btn-no" style="background:#2563eb;">رابط خارجي (40 د)</button>
             </div>
 
             <div id="studioContainer" class="studio-container">
@@ -317,14 +317,16 @@
                 <div id="sizeInfoPreview" class="size-info"></div>
                 <div id="durationErrorPreview" class="duration-error"></div>
                 <div id="resolutionInfoPreview" class="duration-info"></div>
+
                 <input type="text" id="videoTitleInput" class="video-title-input" placeholder="اكتب عنوان الفيديو هنا...">
+                <input type="url" id="externalVideoUrlInput" class="video-title-input" placeholder="رابط فيديو خارجي (مطلوب لفيديوهات 12–40 دقيقة إذا تجاوزت حد التخزين)...">
 
                 <div id="progressBarContainer" class="progress-bar-container">
                     <div id="progressBarFill" class="progress-bar-fill"></div>
                     <span id="progressText" class="progress-text">0%</span>
                 </div>
 
-                <button id="finalPublishBtn" type="button" onclick="uploadVideoToCloud()" class="final-publish-btn">نشر الفيديو فوراً (حد 40 دقيقة)</button>
+                <button id="finalPublishBtn" type="button" onclick="uploadVideoToCloud()" class="final-publish-btn">نشر الفيديو للعام (حد 40 دقيقة)</button>
             </div>
         </div>
     </div>
@@ -356,6 +358,7 @@
         const VIDEOS_BUCKET = "videos";
         const VIDEOS_TABLE = "videos";
         const MAX_VIDEO_DURATION_SECONDS = 2400; // 40 دقيقة
+        const MAX_DIRECT_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB حد الرفع المباشر في الخطة المجانية
 
         let selectedVideoFile = null;
         let selectedVideoDuration = null;
@@ -429,8 +432,10 @@
             document.getElementById('studioContainer').style.display = 'none';
             document.getElementById('modalOkContainer').style.display = 'block';
             document.getElementById('publishPreviewStep').style.display = 'none';
+            document.getElementById('previewPlayer').style.display = 'none';
             document.getElementById('videosGrid').innerHTML = '';
             document.getElementById('videoTitleInput').value = '';
+            document.getElementById('externalVideoUrlInput').value = '';
             disableOkButton();
         }
 
@@ -447,6 +452,20 @@
             document.getElementById('permissionButtons').style.display = 'none';
             document.getElementById('studioContainer').style.display = 'block';
             document.getElementById('realStudioInput').click();
+        }
+
+        function openExternalLinkMode() {
+            selectedVideoFile = null;
+            document.getElementById('modalText').style.display = 'none';
+            document.getElementById('permissionButtons').style.display = 'none';
+            document.getElementById('studioContainer').style.display = 'none';
+            document.getElementById('modalOkContainer').style.display = 'none';
+            document.getElementById('previewPlayer').style.display = 'none';
+            document.getElementById('sizeInfoPreview').textContent = 'وضع الرابط الخارجي (مناسب لفيديوهات 12–40 دقيقة)';
+            setBoxMessage("durationErrorPreview", "");
+            setBoxMessage("resolutionInfoPreview", "الصق رابط الفيديو المباشر وسيتم نشره للعام فوراً.");
+            document.getElementById('publishPreviewStep').style.display = 'block';
+            document.getElementById('externalVideoUrlInput').focus();
         }
 
         function enableOkButton() {
@@ -504,9 +523,12 @@
                     }
 
                     setBoxMessage("durationErrorStudio", "");
+                    const overBucket = file.size > MAX_DIRECT_UPLOAD_BYTES;
                     const resText = meta.height > 0 ? `الدقة: ${meta.height}p` : "دقة أصلية";
-                    const durText = meta.duration ? ` | المدة: ${formatDuration(meta.duration)}` : "";
-                    setBoxMessage("resolutionInfoStudio", `${resText}${durText} — جاهز للرفع المباشر.`);
+                    const sizeNote = overBucket
+                        ? ` • الحجم ${formatMB(file.size)} يتجاوز 50MB (يحتاج رابطاً خارجياً)`
+                        : ` • الحجم ${formatMB(file.size)} مناسب للرفع المباشر`;
+                    setBoxMessage("resolutionInfoStudio", `${resText}${sizeNote}`);
                     enableOkButton();
                 };
 
@@ -532,15 +554,23 @@
             const sizeInfo = document.getElementById('sizeInfoPreview');
             const publishBtn = document.getElementById('finalPublishBtn');
 
+            const overBucket = selectedVideoFile.size > MAX_DIRECT_UPLOAD_BYTES;
             sizeInfo.textContent = `حجم الملف: ${formatMB(selectedVideoFile.size)}`;
-            if (selectedVideoDimensions.height > 0) {
+
+            if (overBucket) {
+                setBoxMessage(
+                    "durationErrorPreview",
+                    `حجم الملف (${formatMB(selectedVideoFile.size)}) أكبر من حد التخزين المباشر (50MB). الصق رابط فيديو خارجي بالأسفل للنشر.`
+                );
+            } else if (selectedVideoDimensions.height > 0) {
                 setBoxMessage(
                     "resolutionInfoPreview",
-                    `سيتم رفع الفيديو بدقته الأصلية (${selectedVideoDimensions.height}p) مباشرة دون تحويل.`
+                    `سيتم رفع الفيديو بدقته الأصلية (${selectedVideoDimensions.height}p) مباشرة.`
                 );
             }
 
             publishBtn.disabled = false;
+            player.style.display = 'block';
             player.setAttribute('playsinline', '');
             if (previewObjectUrl) {
                 try { URL.revokeObjectURL(previewObjectUrl); } catch (_) {}
@@ -557,10 +587,6 @@
                         width: Number(player.videoWidth) || selectedVideoDimensions.width || 0,
                         height: h
                     };
-                    setBoxMessage(
-                        "resolutionInfoPreview",
-                        `سيتم رفع الفيديو بدقته الأصلية (${h}p) مباشرة دون تحويل.`
-                    );
                 }
                 if (typeof dur === "number" && Number.isFinite(dur) && dur > 0) {
                     selectedVideoDuration = dur;
@@ -650,16 +676,86 @@
             });
         }
 
+        async function insertVideoRecord({ title, videoUrl, storageMode, height, duration }) {
+            const currentUser = resolvePublisherName();
+
+            const baseRecord = {
+                title,
+                url: videoUrl,
+                video_url: videoUrl,
+                author: currentUser,
+                username: currentUser,
+                created_at: new Date().toISOString()
+            };
+
+            const extendedRecord = {
+                ...baseRecord,
+                storage_mode: storageMode,
+                compressed_sd: false,
+                height: height || null,
+                duration: duration ? Math.round(duration) : null
+            };
+
+            let { error: dbError } = await supabaseClient
+                .from(VIDEOS_TABLE)
+                .insert([extendedRecord]);
+
+            if (dbError && /compressed_sd|duration|storage_mode|height|schema cache/i.test(dbError.message || "")) {
+                const retry = await supabaseClient
+                    .from(VIDEOS_TABLE)
+                    .insert([baseRecord]);
+                dbError = retry.error;
+            }
+
+            if (dbError) {
+                throw new Error("خطأ في حفظ البيانات بجدول videos: " + dbError.message);
+            }
+        }
+
         async function uploadVideoToCloud() {
             const title = document.getElementById('videoTitleInput').value.trim();
+            const externalUrl = document.getElementById('externalVideoUrlInput').value.trim();
 
             if (!title) {
                 alert("يرجى كتابة عنوان للفيديو قبل النشر.");
                 return;
             }
 
+            const publishBtn = document.getElementById('finalPublishBtn');
+            const progressContainer = document.getElementById('progressBarContainer');
+
+            // المسار 1: رابط خارجي مباشر (لفيديوهات 12–40 دقيقة بدون حد 50MB)
+            if (externalUrl) {
+                if (!/^https?:\/\//i.test(externalUrl)) {
+                    alert("يرجى إدخال رابط يبدأ بـ http:// أو https://");
+                    return;
+                }
+                publishBtn.disabled = true;
+                publishBtn.style.background = '#cccccc';
+                progressContainer.style.display = 'block';
+                setProgress(50, 'جاري حفظ رابط الفيديو...');
+
+                try {
+                    await insertVideoRecord({
+                        title,
+                        videoUrl: externalUrl,
+                        storageMode: "external_url",
+                        height: selectedVideoDimensions.height || null,
+                        duration: selectedVideoDuration || null
+                    });
+                    setProgress(100, 'تم النشر بنجاح!');
+                    setTimeout(() => { window.location.href = "index.html"; }, 400);
+                } catch (err) {
+                    setBoxMessage("durationErrorPreview", err?.message || "تعذر حفظ الرابط.");
+                    alert(err?.message || "تعذر حفظ الرابط.");
+                    resetPublishState();
+                }
+                return;
+            }
+
+            // المسار 2: رفع مباشر إلى Supabase Storage
             if (!selectedVideoFile) {
-                alert("يرجى اختيار فيديو من القائمة أولاً.");
+                alert("اختر فيديو من الاستوديو أو الصق رابط فيديو خارجي.");
                 return;
             }
 
@@ -673,8 +769,12 @@
                 return;
             }
 
-            const publishBtn = document.getElementById('finalPublishBtn');
-            const progressContainer = document.getElementById('progressBarContainer');
+            if (selectedVideoFile.size > MAX_DIRECT_UPLOAD_BYTES) {
+                const msg = `حجم الفيديو (${formatMB(selectedVideoFile.size)}) يتجاوز حد التخزين المباشر (50MB). الصق رابط فيديو خارجي في الحقل المخصص للنشر.`;
+                setBoxMessage("durationErrorPreview", msg);
+                alert(msg);
+                return;
+            }
 
             publishBtn.disabled = true;
             publishBtn.style.background = '#cccccc';
@@ -692,47 +792,16 @@
                 const videoUrl = await uploadDirectWithProgress(storagePath, selectedVideoFile);
 
                 setProgress(92, 'جاري حفظ البيانات في جدول videos...');
-                const currentUser = resolvePublisherName();
-
-                const baseRecord = {
+                await insertVideoRecord({
                     title,
-                    url: videoUrl,
-                    video_url: videoUrl,
-                    author: currentUser,
-                    username: currentUser,
-                    created_at: new Date().toISOString()
-                };
-
-                const extendedRecord = {
-                    ...baseRecord,
-                    storage_mode: "object_storage",
-                    compressed_sd: false,
+                    videoUrl,
+                    storageMode: "object_storage",
                     height: selectedVideoDimensions.height || null,
-                    duration: verifiedDuration ? Math.round(verifiedDuration) : null
-                };
-
-                let { error: dbError } = await supabaseClient
-                    .from(VIDEOS_TABLE)
-                    .insert([extendedRecord]);
-
-                if (dbError && /compressed_sd|duration|storage_mode|height|schema cache/i.test(dbError.message || "")) {
-                    const retry = await supabaseClient
-                        .from(VIDEOS_TABLE)
-                        .insert([baseRecord]);
-                    dbError = retry.error;
-                }
-
-                if (dbError) {
-                    setBoxMessage("durationErrorPreview", "خطأ في حفظ البيانات بجدول videos: " + dbError.message);
-                    alert("خطأ في حفظ البيانات بجدول videos: " + dbError.message);
-                    resetPublishState();
-                    return;
-                }
+                    duration: verifiedDuration || null
+                });
 
                 setProgress(100, 'تم النشر بنجاح!');
-                setTimeout(() => {
-                    window.location.href = "index.html";
-                }, 400);
+                setTimeout(() => { window.location.href = "index.html"; }, 400);
             } catch (err) {
                 console.error(err);
                 setBoxMessage("durationErrorPreview", err?.message || "حدث خطأ أثناء رفع الفيديو.");
