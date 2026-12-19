@@ -18,11 +18,11 @@
             --border-light: #E5DCD4;
         }
 
-        body { 
-            margin: 0; 
-            padding: 0; 
-            background-color: var(--bg-color); 
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -208,7 +208,7 @@
         </div>
 
         <div id="errorMsg" class="error-msg"></div>
-        
+
         <form id="accountForm">
             <div class="input-group">
                 <label id="lblLanguage">اللغة</label>
@@ -251,7 +251,7 @@
                     <input type="text" id="accountName" placeholder="الاسم الظاهر" required>
                 </div>
             </div>
-            
+
             <div class="input-group">
                 <label id="lblPassword">مفتاح الدخول</label>
                 <div class="input-wrapper">
@@ -263,7 +263,7 @@
             <button type="submit" class="signup-btn" id="btnSubmit">بدء الاستخدام</button>
 
             <div class="login-link-container">
-                <a href="index.html" id="linkLogin">هل عندك حساب؟ سجل دخول هنا!</a>
+                <a href="a2.html" id="linkLogin">هل عندك حساب؟ سجل دخول هنا!</a>
             </div>
         </form>
     </div>
@@ -444,7 +444,7 @@
             document.getElementById('lblPassword').innerText = t.passLabel;
             document.getElementById('btnSubmit').innerText = t.btnText;
             document.getElementById('linkLogin').innerText = t.loginLink || "هل عندك حساب؟ سجل دخول هنا!";
-            
+
             document.getElementById('username').placeholder = t.placeholderUser;
             document.getElementById('accountName').placeholder = t.placeholderAcc;
         }
@@ -476,14 +476,14 @@
 
         document.getElementById('accountForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            
+
             const selectedLang = document.getElementById('languageSelect').value;
             const username = document.getElementById('username').value.trim();
             const accountName = document.getElementById('accountName').value.trim();
             const password = document.getElementById('password').value.trim();
             const errorDiv = document.getElementById('errorMsg');
             const btnSubmit = document.getElementById('btnSubmit');
-            
+
             const t = translations[selectedLang] || translations['en-US'];
             errorDiv.style.display = 'none';
 
@@ -529,10 +529,10 @@
                     const { data, error } = await supabaseClient
                         .from('accounts')
                         .insert([
-                            { 
-                                username: username, 
-                                account_name: accountName, 
-                                access_key: password 
+                            {
+                                username: username,
+                                account_name: accountName,
+                                access_key: password
                             }
                         ]);
 
