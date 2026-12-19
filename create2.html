@@ -6,8 +6,9 @@
     <title>إنشاء - Zozen Studio</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-    <!-- Supabase SDK -->
+    <!-- Supabase SDK & TUS Resumable Upload -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
 
     <style>
         :root {
@@ -24,226 +25,90 @@
             overflow-x: hidden;
             min-height: 100vh;
         }
-
         .sidebar {
-            position: fixed;
-            right: 0;
-            top: 0;
-            height: 100%;
-            width: 80px;
-            background: rgb(255, 255, 255);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding-top: 30px;
-            z-index: 2000;
-            box-shadow: -2px 0 10px rgba(0,0,0,0.3);
+            position: fixed; right: 0; top: 0; height: 100%; width: 80px;
+            background: #fff; display: flex; flex-direction: column; align-items: center;
+            padding-top: 30px; z-index: 2000; box-shadow: -2px 0 10px rgba(0,0,0,0.3);
         }
-
         .sidebar a {
-            margin-bottom: 35px;
-            color: rgb(255, 149, 0);
-            font-size: 26px;
-            text-decoration: none;
-            transition: 0.3s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            margin-bottom: 35px; color: rgb(255, 149, 0); font-size: 26px;
+            text-decoration: none; transition: 0.3s; display: flex; align-items: center; justify-content: center;
         }
         .sidebar a:hover { transform: scale(1.2); color: #ff9900; }
-
         .profile-icon {
-            color: rgb(255, 166, 0) !important;
-            background-color: white;
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            color: rgb(255, 166, 0) !important; background-color: #fff; border-radius: 50%;
+            width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
         }
-
         .right-sidebar {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 20px;
-            max-width: 400px;
-            margin-right: 140px;
-            margin-top: 140px;
-            direction: rtl;
-            font-family: sans-serif;
+            display: flex; flex-direction: column; align-items: flex-start; gap: 20px;
+            max-width: 400px; margin-right: 140px; margin-top: 140px; direction: rtl;
         }
-
         .search-container { position: relative; width: 100%; }
         .search-icon { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: #888; }
         .search-input { width: 100%; padding: 10px 40px 10px 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; }
-
-        .main-btn { cursor: pointer; display: flex; align-items: center; gap: 15px; margin-bottom: 15px; transition: 0.3s; }
+        .main-btn { cursor: pointer; display: flex; align-items: center; gap: 15px; margin-bottom: 15px; }
         .main-btn span { font-size: 20px; font-weight: bold; }
-
-        .geo-camera { width: 40px; height: 25px; background: black; border-radius: 4px; position: relative; }
-        .geo-camera-lens { width: 12px; height: 12px; border: 2px solid white; border-radius: 50%; position: absolute; top: 4px; left: 12px; }
-
+        .geo-camera { width: 40px; height: 25px; background: #000; border-radius: 4px; position: relative; }
+        .geo-camera-lens { width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; position: absolute; top: 4px; left: 12px; }
         .divider { border: 0.5px solid #eee; margin: 20px 0; width: 100%; }
-
         .post-icon-shape { width: 35px; height: 35px; background: orange; clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%); }
-
         .publish-studio-container { text-align: right; margin-top: 2cm; margin-right: 3.7cm; position: relative; z-index: 500; }
         .publish-studio-btn { display: inline-flex; align-items: center; gap: 12px; background: transparent; border: none; padding: 10px; cursor: pointer; }
-        .publish-studio-icon-wrapper { position: relative; width: 32px; height: 32px; background-color: #e8f5e9; border-radius: 8px; display: flex; justify-content: center; align-items: center; }
-        .publish-studio-text { font-size: 16px; font-weight: bold; color: #333333; }
-
-        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 3000; direction: rtl; }
+        .publish-studio-icon-wrapper { width: 32px; height: 32px; background-color: #e8f5e9; border-radius: 8px; display: flex; justify-content: center; align-items: center; }
+        .publish-studio-text { font-size: 16px; font-weight: bold; color: #333; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 3000; direction: rtl; }
         .modal-content { background: #fff; padding: 25px; border-radius: 12px; text-align: center; position: relative; width: 420px; max-width: 90%; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
-        .modal-close-btn { position: absolute; top: 10px; left: 10px; background: transparent; border: none; font-size: 20px; font-weight: bold; color: #666; cursor: pointer; }
+        .modal-close-btn { position: absolute; top: 10px; left: 10px; background: transparent; border: none; font-size: 20px; color: #666; cursor: pointer; }
         .modal-text { margin-top: 15px; font-size: 16px; font-weight: bold; color: #333; }
-
-        .duration-notice {
-            background: #fff7ed;
-            border: 1px solid #fed7aa;
-            color: #9a3412;
-            border-radius: 8px;
-            padding: 10px 12px;
-            font-size: 13px;
-            line-height: 1.5;
-            margin: 12px 0;
-            text-align: right;
-        }
-        .duration-error {
-            background: #fef2f2;
-            border: 1px solid #fecaca;
-            color: #b91c1c;
-            border-radius: 8px;
-            padding: 9px 12px;
-            font-size: 13px;
-            font-weight: bold;
-            margin-bottom: 10px;
-            display: none;
-            text-align: right;
-        }
-        .duration-info {
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            color: #1d4ed8;
-            border-radius: 8px;
-            padding: 9px 12px;
-            font-size: 13px;
-            font-weight: bold;
-            margin-bottom: 10px;
-            display: none;
-            text-align: right;
-        }
-        .size-info {
-            font-size: 12px;
-            color: #555;
-            margin-bottom: 10px;
-            text-align: right;
-        }
-
+        .duration-notice { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; margin: 12px 0; text-align: right; }
+        .duration-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 9px 12px; font-size: 13px; font-weight: bold; margin-bottom: 10px; display: none; text-align: right; }
+        .duration-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; border-radius: 8px; padding: 9px 12px; font-size: 13px; font-weight: bold; margin-bottom: 10px; display: none; text-align: right; }
+        .size-info { font-size: 12px; color: #555; margin-bottom: 10px; text-align: right; }
         .permission-buttons { margin-top: 20px; display: flex; gap: 10px; justify-content: center; }
         .btn-yes { background: #4CAF50; color: #fff; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; }
         .btn-no { background: #f44336; color: #fff; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-
         .studio-container { display: none; margin-top: 15px; }
         .file-select-btn { background: #e8f5e9; color: #2e7d32; border: 2px dashed #4CAF50; padding: 10px; width: 100%; border-radius: 8px; cursor: pointer; font-weight: bold; margin-bottom: 10px; }
         .videos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 200px; overflow-y: auto; background: #f9f9f9; padding: 8px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 10px; }
-        .video-thumb-card { background: #fff; border: 2px solid #ddd; border-radius: 6px; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 5px; transition: 0.2s; }
+        .video-thumb-card { background: #fff; border: 2px solid #ddd; border-radius: 6px; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 5px; }
         .video-thumb-card.selected { border-color: #4CAF50; background-color: #e8f5e9; }
         .video-thumb-card video { width: 100%; height: 50px; object-fit: cover; border-radius: 4px; background: #000; }
         .video-thumb-card span { font-size: 10px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; text-align: center; }
-
         .modal-ok-container { margin-top: 10px; }
-        .ok-btn { background: #cccccc; color: #fff; border: none; padding: 10px 25px; border-radius: 6px; cursor: not-allowed; font-weight: bold; width: 100%; }
-
+        .ok-btn { background: #ccc; color: #fff; border: none; padding: 10px 25px; border-radius: 6px; cursor: not-allowed; font-weight: bold; width: 100%; }
         .publish-preview-step { display: none; margin-top: 15px; text-align: right; }
         .preview-video-element { width: 100%; max-height: 200px; border-radius: 8px; background: #000; margin-bottom: 12px; display: none; }
         .video-title-input { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 12px; outline: none; font-family: inherit; }
-        .video-title-input:focus { border-color: #4CAF50; }
         .final-publish-btn { background: #4CAF50; color: #fff; border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; font-size: 15px; }
-
         .progress-bar-container { display: none; width: 100%; background-color: #eee; border-radius: 8px; overflow: hidden; margin-bottom: 12px; height: 22px; position: relative; }
         .progress-bar-fill { height: 100%; background-color: #4CAF50; width: 0%; transition: width 0.15s; }
         .progress-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 11px; font-weight: bold; color: #111; white-space: nowrap; }
-
-        .zozen-footer {
-            opacity: 0.65;
-            text-align: center;
-            padding: 20px 16px 40px;
-            padding-right: 100px;
-            font-size: 13px;
-            color: #4b5563;
-            direction: ltr;
-        }
-
-        .zozen-watermark {
-            position: fixed;
-            bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-            inset-inline: 0;
-            text-align: center;
-            font-size: 12px;
-            letter-spacing: 0.4px;
-            color: rgba(51, 51, 51, 0.35);
-            pointer-events: none;
-            user-select: none;
-            direction: ltr;
-            z-index: 3500;
-        }
-
+        .zozen-footer { opacity: 0.65; text-align: center; padding: 20px 16px 40px; padding-right: 100px; font-size: 13px; color: #4b5563; direction: ltr; }
+        .zozen-watermark { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); inset-inline: 0; text-align: center; font-size: 12px; color: rgba(51, 51, 51, 0.35); pointer-events: none; direction: ltr; z-index: 3500; }
         @media (max-width: 768px) {
-            .sidebar {
-                top: auto;
-                bottom: 0;
-                right: 0;
-                left: 0;
-                width: 100%;
-                height: 66px;
-                flex-direction: row;
-                justify-content: space-around;
-                align-items: center;
-                padding-top: 0;
-                padding-bottom: env(safe-area-inset-bottom, 0px);
-                box-shadow: 0 -2px 10px rgba(0,0,0,0.14);
-            }
-            .sidebar a {
-                margin-bottom: 0;
-                font-size: 22px;
-                padding: 8px 12px;
-            }
-            .right-sidebar {
-                margin: 28px 18px 14px 18px;
-                max-width: calc(100% - 36px);
-            }
-            .publish-studio-container {
-                margin: 10px 18px 24px 18px;
-            }
-            .zozen-footer {
-                padding: 12px 16px calc(92px + env(safe-area-inset-bottom, 0px));
-            }
-            .zozen-watermark {
-                bottom: calc(72px + env(safe-area-inset-bottom, 0px));
-                font-size: 11px;
-            }
+            .sidebar { top: auto; bottom: 0; right: 0; left: 0; width: 100%; height: 66px; flex-direction: row; justify-content: space-around; padding-top: 0; }
+            .sidebar a { margin-bottom: 0; font-size: 22px; padding: 8px 12px; }
+            .right-sidebar { margin: 28px 18px 14px 18px; max-width: calc(100% - 36px); }
+            .publish-studio-container { margin: 10px 18px 24px 18px; }
+            .zozen-footer { padding: 12px 16px calc(92px + env(safe-area-inset-bottom, 0px)); }
+            .zozen-watermark { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); font-size: 11px; }
         }
     </style>
     <script>
         (function () {
             try {
                 const savedColor = localStorage.getItem('themeBgColor');
-                if (savedColor) {
-                    document.documentElement.style.setProperty('--bg-color', savedColor);
-                }
+                if (savedColor) document.documentElement.style.setProperty('--bg-color', savedColor);
             } catch (_) {}
         })();
     </script>
 </head>
 <body>
-
     <div class="sidebar">
         <a href="index.html" id="homeNavBtn" title="الرئيسية"><i class="fas fa-home"></i></a>
         <a href="profile2.html" title="البروفايل"><i class="fas fa-user-circle profile-icon"></i></a>
         <a href="bell2.html" title="الإشعارات"><i class="fas fa-bell"></i></a>
-        <a href="create2.html" title="إنشاء"><div class="create-icon-container"><i class="fas fa-external-link-alt"></i></div></a>
+        <a href="create2.html" title="إنشاء"><i class="fas fa-external-link-alt"></i></a>
     </div>
 
     <div class="right-sidebar">
@@ -251,19 +116,15 @@
             <i class="fas fa-search search-icon"></i>
             <input type="text" placeholder="Search anything" class="search-input">
         </div>
-
         <div class="main-btn" onclick="window.location.href='llll.html'">
             <div class="geo-camera"><div class="geo-camera-lens"></div></div>
             <span>انشئ فيديو</span>
         </div>
-
         <div class="divider"></div>
-
         <div class="main-btn" onclick="window.location.href='app.html'">
             <div class="post-icon-shape"></div>
             <span>منشور</span>
         </div>
-
         <div class="main-btn" onclick="window.location.href='PPPP.html'">
             <svg width="26" height="38" viewBox="0 0 24 36" fill="none" style="margin-right: 5px;">
                 <rect width="24" height="36" fill="#2c3e50"/>
@@ -292,17 +153,17 @@
 
             <div class="duration-notice">
                 <i class="fas fa-bolt"></i>
-                <strong>نشر عام حتى 40 دقيقة:</strong> ارفع الملف مباشرة إذا كان ضمن حد التخزين، أو الصق <strong>رابط فيديو خارجي مباشر</strong> لفيديوهات 12–40 دقيقة دون تأخير أو رفض.
+                <strong>رفع مباشر للجمهور:</strong> حد المدة <strong>40 دقيقة</strong>. الملفات حتى <strong>50 MB</strong> تُرفع مباشرة، والملفات الأكبر تحتاج ترقية التخزين أو إرسالها عبر مسار خارجي.
             </div>
 
             <div id="permissionButtons" class="permission-buttons">
                 <button type="button" onclick="handlePermissionYes()" class="btn-yes">نعم</button>
-                <button type="button" onclick="openExternalLinkMode()" class="btn-no" style="background:#2563eb;">رابط خارجي (40 د)</button>
+                <button type="button" onclick="closeWarningModal()" class="btn-no">لا</button>
             </div>
 
             <div id="studioContainer" class="studio-container">
                 <input type="file" id="realStudioInput" accept="video/*" multiple style="display: none;" onchange="handleVideosSelected(event)">
-                <button type="button" onclick="document.getElementById('realStudioInput').click()" class="file-select-btn">📁 اختر الفيديوهات من الاستوديو</button>
+                <button type="button" onclick="document.getElementById('realStudioInput').click()" class="file-select-btn">📁 اختر الفيديو من الاستوديو</button>
                 <div id="durationErrorStudio" class="duration-error"></div>
                 <div id="resolutionInfoStudio" class="duration-info"></div>
                 <div id="videosGrid" class="videos-grid"></div>
@@ -317,48 +178,31 @@
                 <div id="sizeInfoPreview" class="size-info"></div>
                 <div id="durationErrorPreview" class="duration-error"></div>
                 <div id="resolutionInfoPreview" class="duration-info"></div>
-
                 <input type="text" id="videoTitleInput" class="video-title-input" placeholder="اكتب عنوان الفيديو هنا...">
-                <input type="url" id="externalVideoUrlInput" class="video-title-input" placeholder="رابط فيديو خارجي (مطلوب لفيديوهات 12–40 دقيقة إذا تجاوزت حد التخزين)...">
 
                 <div id="progressBarContainer" class="progress-bar-container">
                     <div id="progressBarFill" class="progress-bar-fill"></div>
                     <span id="progressText" class="progress-text">0%</span>
                 </div>
 
-                <button id="finalPublishBtn" type="button" onclick="uploadVideoToCloud()" class="final-publish-btn">نشر الفيديو للعام (حد 40 دقيقة)</button>
+                <button id="finalPublishBtn" type="button" onclick="uploadVideoToCloud()" class="final-publish-btn">نشر الفيديو (حد 40 دقيقة)</button>
             </div>
         </div>
     </div>
 
-    <footer class="zozen-footer">
-        <span>This Zozen from Zozen Studio &copy;</span>
-    </footer>
-
-    <div class="zozen-watermark" aria-hidden="true">
-        This Zozen from Zozen Studio &copy;
-    </div>
+    <footer class="zozen-footer"><span>This Zozen from Zozen Studio &copy;</span></footer>
+    <div class="zozen-watermark" aria-hidden="true">This Zozen from Zozen Studio &copy;</div>
 
     <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const homeBtn = document.getElementById("homeNavBtn");
-            if (homeBtn) {
-                homeBtn.setAttribute("href", "index.html");
-                homeBtn.addEventListener("click", function (e) {
-                    e.preventDefault();
-                    window.location.href = "index.html";
-                });
-            }
-        });
-
         const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
+        const SUPABASE_PROJECT_REF = "lzvtnfdgynwczrkwlwhf";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
         const VIDEOS_BUCKET = "videos";
         const VIDEOS_TABLE = "videos";
         const MAX_VIDEO_DURATION_SECONDS = 2400; // 40 دقيقة
-        const MAX_DIRECT_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB حد الرفع المباشر في الخطة المجانية
+        const MAX_FREE_STORAGE_BYTES = 50 * 1024 * 1024; // 50 MB حد الخطة المجانية
 
         let selectedVideoFile = null;
         let selectedVideoDuration = null;
@@ -372,14 +216,8 @@
                 const probe = document.createElement("video");
                 probe.preload = "metadata";
                 const objectUrl = URL.createObjectURL(file);
-                const cleanup = () => {
-                    try { URL.revokeObjectURL(objectUrl); } catch (_) {}
-                };
-                const timer = setTimeout(() => {
-                    cleanup();
-                    resolve({ duration: null, width: 0, height: 0 });
-                }, 2500);
-
+                const cleanup = () => { try { URL.revokeObjectURL(objectUrl); } catch (_) {} };
+                const timer = setTimeout(() => { cleanup(); resolve({ duration: null, width: 0, height: 0 }); }, 2500);
                 probe.onloadedmetadata = () => {
                     clearTimeout(timer);
                     const duration = Number.isFinite(probe.duration) && probe.duration > 0 ? probe.duration : null;
@@ -388,11 +226,7 @@
                     cleanup();
                     resolve({ duration, width, height });
                 };
-                probe.onerror = () => {
-                    clearTimeout(timer);
-                    cleanup();
-                    resolve({ duration: null, width: 0, height: 0 });
-                };
+                probe.onerror = () => { clearTimeout(timer); cleanup(); resolve({ duration: null, width: 0, height: 0 }); };
                 probe.src = objectUrl;
             });
         }
@@ -407,35 +241,25 @@
         function setBoxMessage(elId, message) {
             const el = document.getElementById(elId);
             if (!el) return;
-            if (message) {
-                el.textContent = message;
-                el.style.display = "block";
-            } else {
-                el.textContent = "";
-                el.style.display = "none";
-            }
+            el.textContent = message || "";
+            el.style.display = message ? "block" : "none";
         }
 
         function showWarningModal() {
             selectedVideoFile = null;
             selectedVideoDuration = null;
             selectedVideoDimensions = { width: 0, height: 0 };
-            setBoxMessage("durationErrorStudio", "");
-            setBoxMessage("resolutionInfoStudio", "");
-            setBoxMessage("durationErrorPreview", "");
-            setBoxMessage("resolutionInfoPreview", "");
-            document.getElementById('sizeInfoPreview').textContent = '';
-
-            document.getElementById('warningModal').style.display = 'flex';
-            document.getElementById('modalText').style.display = 'block';
-            document.getElementById('permissionButtons').style.display = 'flex';
-            document.getElementById('studioContainer').style.display = 'none';
-            document.getElementById('modalOkContainer').style.display = 'block';
-            document.getElementById('publishPreviewStep').style.display = 'none';
-            document.getElementById('previewPlayer').style.display = 'none';
-            document.getElementById('videosGrid').innerHTML = '';
-            document.getElementById('videoTitleInput').value = '';
-            document.getElementById('externalVideoUrlInput').value = '';
+            ["durationErrorStudio", "resolutionInfoStudio", "durationErrorPreview", "resolutionInfoPreview"].forEach((id) => setBoxMessage(id, ""));
+            document.getElementById("sizeInfoPreview").textContent = "";
+            document.getElementById("warningModal").style.display = "flex";
+            document.getElementById("modalText").style.display = "block";
+            document.getElementById("permissionButtons").style.display = "flex";
+            document.getElementById("studioContainer").style.display = "none";
+            document.getElementById("modalOkContainer").style.display = "block";
+            document.getElementById("publishPreviewStep").style.display = "none";
+            document.getElementById("previewPlayer").style.display = "none";
+            document.getElementById("videosGrid").innerHTML = "";
+            document.getElementById("videoTitleInput").value = "";
             disableOkButton();
         }
 
@@ -444,368 +268,199 @@
                 try { URL.revokeObjectURL(previewObjectUrl); } catch (_) {}
                 previewObjectUrl = null;
             }
-            document.getElementById('warningModal').style.display = 'none';
+            document.getElementById("warningModal").style.display = "none";
         }
 
         function handlePermissionYes() {
-            document.getElementById('modalText').style.display = 'none';
-            document.getElementById('permissionButtons').style.display = 'none';
-            document.getElementById('studioContainer').style.display = 'block';
-            document.getElementById('realStudioInput').click();
-        }
-
-        function openExternalLinkMode() {
-            selectedVideoFile = null;
-            document.getElementById('modalText').style.display = 'none';
-            document.getElementById('permissionButtons').style.display = 'none';
-            document.getElementById('studioContainer').style.display = 'none';
-            document.getElementById('modalOkContainer').style.display = 'none';
-            document.getElementById('previewPlayer').style.display = 'none';
-            document.getElementById('sizeInfoPreview').textContent = 'وضع الرابط الخارجي (مناسب لفيديوهات 12–40 دقيقة)';
-            setBoxMessage("durationErrorPreview", "");
-            setBoxMessage("resolutionInfoPreview", "الصق رابط الفيديو المباشر وسيتم نشره للعام فوراً.");
-            document.getElementById('publishPreviewStep').style.display = 'block';
-            document.getElementById('externalVideoUrlInput').focus();
+            document.getElementById("modalText").style.display = "none";
+            document.getElementById("permissionButtons").style.display = "none";
+            document.getElementById("studioContainer").style.display = "block";
+            document.getElementById("realStudioInput").click();
         }
 
         function enableOkButton() {
-            const btn = document.getElementById('okButton');
-            btn.disabled = false;
-            btn.style.background = '#4CAF50';
-            btn.style.cursor = 'pointer';
+            const btn = document.getElementById("okButton");
+            btn.disabled = false; btn.style.background = "#4CAF50"; btn.style.cursor = "pointer";
         }
 
         function disableOkButton() {
-            const btn = document.getElementById('okButton');
-            btn.disabled = true;
-            btn.style.background = '#cccccc';
-            btn.style.cursor = 'not-allowed';
+            const btn = document.getElementById("okButton");
+            btn.disabled = true; btn.style.background = "#ccc"; btn.style.cursor = "not-allowed";
         }
 
         async function handleVideosSelected(event) {
             const files = event.target.files;
-            const grid = document.getElementById('videosGrid');
-            grid.innerHTML = '';
+            const grid = document.getElementById("videosGrid");
+            grid.innerHTML = "";
             selectedVideoFile = null;
-            selectedVideoDuration = null;
-            selectedVideoDimensions = { width: 0, height: 0 };
             setBoxMessage("durationErrorStudio", "");
             setBoxMessage("resolutionInfoStudio", "");
             disableOkButton();
+            if (!files || !files.length) return;
 
-            if (!files || files.length === 0) return;
-
-            const videoFiles = Array.from(files).filter(f => f.type.startsWith('video/'));
+            const videoFiles = Array.from(files).filter((f) => f.type.startsWith("video/"));
             for (let i = 0; i < videoFiles.length; i++) {
                 const file = videoFiles[i];
                 const videoURL = URL.createObjectURL(file);
-                const thumbCard = document.createElement('div');
-                thumbCard.className = 'video-thumb-card';
-                thumbCard.innerHTML = `<video src="${videoURL}" preload="metadata"></video><span>${file.name}</span>`;
+                const card = document.createElement("div");
+                card.className = "video-thumb-card";
+                card.innerHTML = `<video src="${videoURL}" preload="metadata"></video><span>${file.name}</span>`;
 
                 const selectCard = async () => {
-                    document.querySelectorAll('.video-thumb-card').forEach(c => c.classList.remove('selected'));
-                    thumbCard.classList.add('selected');
+                    document.querySelectorAll(".video-thumb-card").forEach((c) => c.classList.remove("selected"));
+                    card.classList.add("selected");
                     selectedVideoFile = file;
-
                     const meta = await probeVideoMeta(file);
                     selectedVideoDuration = meta.duration;
                     selectedVideoDimensions = { width: meta.width, height: meta.height };
 
                     if (typeof meta.duration === "number" && meta.duration > MAX_VIDEO_DURATION_SECONDS) {
-                        setBoxMessage(
-                            "durationErrorStudio",
-                            `مدة الفيديو (${formatDuration(meta.duration)}) تتجاوز الحد المسموح وهو 40 دقيقة.`
-                        );
-                        setBoxMessage("resolutionInfoStudio", "");
+                        setBoxMessage("durationErrorStudio", `مدة الفيديو (${formatDuration(meta.duration)}) تتجاوز 40 دقيقة.`);
                         disableOkButton();
                         return;
                     }
-
-                    setBoxMessage("durationErrorStudio", "");
-                    const overBucket = file.size > MAX_DIRECT_UPLOAD_BYTES;
-                    const resText = meta.height > 0 ? `الدقة: ${meta.height}p` : "دقة أصلية";
-                    const sizeNote = overBucket
-                        ? ` • الحجم ${formatMB(file.size)} يتجاوز 50MB (يحتاج رابطاً خارجياً)`
-                        : ` • الحجم ${formatMB(file.size)} مناسب للرفع المباشر`;
-                    setBoxMessage("resolutionInfoStudio", `${resText}${sizeNote}`);
+                    if (file.size > MAX_FREE_STORAGE_BYTES) {
+                        setBoxMessage("durationErrorStudio", `حجم الفيديو (${formatMB(file.size)}) أكبر من حد التخزين المجاني (50 MB).`);
+                        disableOkButton();
+                        return;
+                    }
+                    setBoxMessage("resolutionInfoStudio", `الحجم ${formatMB(file.size)} مناسب للرفع المباشر.`);
                     enableOkButton();
                 };
 
-                thumbCard.onclick = selectCard;
-                grid.appendChild(thumbCard);
-
-                if (i === 0 && videoFiles.length === 1) {
-                    await selectCard();
-                }
+                card.onclick = selectCard;
+                grid.appendChild(card);
+                if (i === 0 && videoFiles.length === 1) await selectCard();
             }
         }
 
         function confirmSelection() {
             if (!selectedVideoFile) return;
-
-            document.getElementById('studioContainer').style.display = 'none';
-            document.getElementById('modalOkContainer').style.display = 'none';
+            document.getElementById("studioContainer").style.display = "none";
+            document.getElementById("modalOkContainer").style.display = "none";
             setBoxMessage("durationErrorPreview", "");
             setBoxMessage("resolutionInfoPreview", "");
 
-            const previewStep = document.getElementById('publishPreviewStep');
-            const player = document.getElementById('previewPlayer');
-            const sizeInfo = document.getElementById('sizeInfoPreview');
-            const publishBtn = document.getElementById('finalPublishBtn');
+            const player = document.getElementById("previewPlayer");
+            const publishBtn = document.getElementById("finalPublishBtn");
+            document.getElementById("sizeInfoPreview").textContent = `حجم الملف: ${formatMB(selectedVideoFile.size)}`;
 
-            const overBucket = selectedVideoFile.size > MAX_DIRECT_UPLOAD_BYTES;
-            sizeInfo.textContent = `حجم الملف: ${formatMB(selectedVideoFile.size)}`;
-
-            if (overBucket) {
-                setBoxMessage(
-                    "durationErrorPreview",
-                    `حجم الملف (${formatMB(selectedVideoFile.size)}) أكبر من حد التخزين المباشر (50MB). الصق رابط فيديو خارجي بالأسفل للنشر.`
-                );
-            } else if (selectedVideoDimensions.height > 0) {
-                setBoxMessage(
-                    "resolutionInfoPreview",
-                    `سيتم رفع الفيديو بدقته الأصلية (${selectedVideoDimensions.height}p) مباشرة.`
-                );
+            const overLimit = selectedVideoFile.size > MAX_FREE_STORAGE_BYTES;
+            publishBtn.disabled = overLimit;
+            if (overLimit) {
+                setBoxMessage("durationErrorPreview", `حجم الملف (${formatMB(selectedVideoFile.size)}) يتجاوز 50 MB ولا يمكن رفعه على الخطة المجانية.`);
             }
 
-            publishBtn.disabled = false;
-            player.style.display = 'block';
-            player.setAttribute('playsinline', '');
-            if (previewObjectUrl) {
-                try { URL.revokeObjectURL(previewObjectUrl); } catch (_) {}
-            }
+            player.style.display = "block";
+            if (previewObjectUrl) { try { URL.revokeObjectURL(previewObjectUrl); } catch (_) {} }
             previewObjectUrl = URL.createObjectURL(selectedVideoFile);
             player.src = previewObjectUrl;
             player.load();
-
-            player.onloadedmetadata = () => {
-                const dur = player.duration;
-                const h = Number(player.videoHeight) || selectedVideoDimensions.height || 0;
-                if (h > 0) {
-                    selectedVideoDimensions = {
-                        width: Number(player.videoWidth) || selectedVideoDimensions.width || 0,
-                        height: h
-                    };
-                }
-                if (typeof dur === "number" && Number.isFinite(dur) && dur > 0) {
-                    selectedVideoDuration = dur;
-                    if (dur > MAX_VIDEO_DURATION_SECONDS) {
-                        publishBtn.disabled = true;
-                        setBoxMessage(
-                            "durationErrorPreview",
-                            `مدة الفيديو (${formatDuration(dur)}) تتجاوز 40 دقيقة، لذا لا يمكن نشره.`
-                        );
-                    } else {
-                        publishBtn.disabled = false;
-                    }
-                }
-            };
-
-            previewStep.style.display = 'block';
+            document.getElementById("publishPreviewStep").style.display = "block";
         }
 
         function setProgress(percent, text) {
-            const progressFill = document.getElementById('progressBarFill');
-            const progressText = document.getElementById('progressText');
-            progressFill.style.width = `${Math.max(0, Math.min(100, percent))}%`;
-            progressText.innerText = text;
+            document.getElementById("progressBarFill").style.width = `${Math.max(0, Math.min(100, percent))}%`;
+            document.getElementById("progressText").innerText = text;
         }
 
         function resetPublishState() {
-            const publishBtn = document.getElementById('finalPublishBtn');
-            const progressContainer = document.getElementById('progressBarContainer');
-            publishBtn.disabled = false;
-            publishBtn.style.background = '#4CAF50';
-            progressContainer.style.display = 'none';
-            setProgress(0, '0%');
+            const btn = document.getElementById("finalPublishBtn");
+            btn.disabled = false; btn.style.background = "#4CAF50";
+            document.getElementById("progressBarContainer").style.display = "none";
+            setProgress(0, "0%");
         }
 
         function resolvePublisherName() {
-            const keys = ["zozen_v2_profile", "zozen_v_profile", "zeno_current_user", "currentUser"];
-            for (const key of keys) {
+            for (const key of ["zozen_v2_profile", "zozen_v_profile", "zeno_current_user", "currentUser"]) {
                 try {
-                    const raw = localStorage.getItem(key);
-                    if (!raw) continue;
-                    const parsed = JSON.parse(raw);
+                    const parsed = JSON.parse(localStorage.getItem(key) || "null");
                     const name = parsed?.username || parsed?.account_name || parsed?.accountName || parsed?.userName || parsed?.name;
                     if (name) return String(name).trim();
                 } catch (_) {}
             }
-            return localStorage.getItem('user_email') || 'User';
+            return localStorage.getItem("user_email") || "User";
         }
 
-        function uploadDirectWithProgress(storagePath, file) {
+        function uploadResumableTus(storagePath, file) {
             return new Promise((resolve, reject) => {
-                const xhr = new XMLHttpRequest();
-                const endpoint = `${SUPABASE_URL}/storage/v1/object/${VIDEOS_BUCKET}/${storagePath}`;
-                xhr.open("POST", endpoint, true);
-                xhr.setRequestHeader("Authorization", `Bearer ${SUPABASE_ANON_KEY}`);
-                xhr.setRequestHeader("apikey", SUPABASE_ANON_KEY);
-                xhr.setRequestHeader("x-upsert", "false");
-                xhr.setRequestHeader("cache-control", "3600");
-                xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
-
+                if (typeof tus === "undefined") { reject(new Error("مكتبة TUS غير محمّلة.")); return; }
                 const startedAt = Date.now();
-                xhr.upload.onprogress = (e) => {
-                    if (!e.lengthComputable) return;
-                    const pct = Math.round((e.loaded / e.total) * 85);
-                    const elapsedSec = Math.max(0.2, (Date.now() - startedAt) / 1000);
-                    const speedMBps = (e.loaded / (1024 * 1024)) / elapsedSec;
-                    setProgress(
-                        pct,
-                        `جاري الرفع ${pct}% (${formatMB(e.loaded)} / ${formatMB(e.total)} • ${speedMBps.toFixed(1)} MB/s)`
-                    );
-                };
-
-                xhr.onload = () => {
-                    if (xhr.status >= 200 && xhr.status < 300) {
+                const upload = new tus.Upload(file, {
+                    endpoint: `https://${SUPABASE_PROJECT_REF}.storage.supabase.co/storage/v1/upload/resumable`,
+                    retryDelays: [0, 1000, 3000, 5000],
+                    uploadDataDuringCreation: true,
+                    removeFingerprintOnSuccess: true,
+                    chunkSize: 6 * 1024 * 1024,
+                    headers: {
+                        authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+                        apikey: SUPABASE_ANON_KEY,
+                        "x-upsert": "false"
+                    },
+                    metadata: {
+                        bucketName: VIDEOS_BUCKET,
+                        objectName: storagePath,
+                        contentType: file.type || "video/mp4",
+                        cacheControl: "3600"
+                    },
+                    onError(err) { reject(new Error(err?.message || "فشل الرفع إلى التخزين.")); },
+                    onProgress(uploaded, total) {
+                        if (!total) return;
+                        const pct = Math.round((uploaded / total) * 88);
+                        const speed = (uploaded / (1024 * 1024)) / Math.max(0.2, (Date.now() - startedAt) / 1000);
+                        setProgress(pct, `رفع ${pct}% (${formatMB(uploaded)} / ${formatMB(total)} • ${speed.toFixed(1)} MB/s)`);
+                    },
+                    onSuccess() {
                         resolve(`${SUPABASE_URL}/storage/v1/object/public/${VIDEOS_BUCKET}/${storagePath}`);
-                    } else {
-                        let msg = `HTTP ${xhr.status}`;
-                        try {
-                            const parsed = JSON.parse(xhr.responseText || "{}");
-                            msg = parsed.message || parsed.error || msg;
-                        } catch (_) {}
-                        reject(new Error(msg));
                     }
-                };
-
-                xhr.onerror = () => reject(new Error("تعذر الاتصال بخادم التخزين أثناء الرفع."));
-                xhr.send(file);
+                });
+                upload.findPreviousUploads().then((prev) => {
+                    if (prev.length) upload.resumeFromPreviousUpload(prev[0]);
+                    upload.start();
+                }).catch(() => upload.start());
             });
         }
 
-        async function insertVideoRecord({ title, videoUrl, storageMode, height, duration }) {
-            const currentUser = resolvePublisherName();
-
-            const baseRecord = {
-                title,
-                url: videoUrl,
-                video_url: videoUrl,
-                author: currentUser,
-                username: currentUser,
-                created_at: new Date().toISOString()
-            };
-
-            const extendedRecord = {
-                ...baseRecord,
-                storage_mode: storageMode,
-                compressed_sd: false,
-                height: height || null,
-                duration: duration ? Math.round(duration) : null
-            };
-
-            let { error: dbError } = await supabaseClient
-                .from(VIDEOS_TABLE)
-                .insert([extendedRecord]);
-
-            if (dbError && /compressed_sd|duration|storage_mode|height|schema cache/i.test(dbError.message || "")) {
-                const retry = await supabaseClient
-                    .from(VIDEOS_TABLE)
-                    .insert([baseRecord]);
-                dbError = retry.error;
-            }
-
-            if (dbError) {
-                throw new Error("خطأ في حفظ البيانات بجدول videos: " + dbError.message);
-            }
-        }
-
         async function uploadVideoToCloud() {
-            const title = document.getElementById('videoTitleInput').value.trim();
-            const externalUrl = document.getElementById('externalVideoUrlInput').value.trim();
+            const title = document.getElementById("videoTitleInput").value.trim();
+            if (!title) { alert("يرجى كتابة عنوان للفيديو قبل النشر."); return; }
+            if (!selectedVideoFile) { alert("يرجى اختيار فيديو أولاً."); return; }
 
-            if (!title) {
-                alert("يرجى كتابة عنوان للفيديو قبل النشر.");
-                return;
-            }
-
-            const publishBtn = document.getElementById('finalPublishBtn');
-            const progressContainer = document.getElementById('progressBarContainer');
-
-            // المسار 1: رابط خارجي مباشر (لفيديوهات 12–40 دقيقة بدون حد 50MB)
-            if (externalUrl) {
-                if (!/^https?:\/\//i.test(externalUrl)) {
-                    alert("يرجى إدخال رابط يبدأ بـ http:// أو https://");
-                    return;
-                }
-                publishBtn.disabled = true;
-                publishBtn.style.background = '#cccccc';
-                progressContainer.style.display = 'block';
-                setProgress(50, 'جاري حفظ رابط الفيديو...');
-
-                try {
-                    await insertVideoRecord({
-                        title,
-                        videoUrl: externalUrl,
-                        storageMode: "external_url",
-                        height: selectedVideoDimensions.height || null,
-                        duration: selectedVideoDuration || null
-                    });
-                    setProgress(100, 'تم النشر بنجاح!');
-                    setTimeout(() => { window.location.href = "index.html"; }, 400);
-                } catch (err) {
-                    setBoxMessage("durationErrorPreview", err?.message || "تعذر حفظ الرابط.");
-                    alert(err?.message || "تعذر حفظ الرابط.");
-                    resetPublishState();
-                }
-                return;
-            }
-
-            // المسار 2: رفع مباشر إلى Supabase Storage
-            if (!selectedVideoFile) {
-                alert("اختر فيديو من الاستوديو أو الصق رابط فيديو خارجي.");
-                return;
-            }
-
-            const verifiedDuration = selectedVideoDuration ?? (await probeVideoMeta(selectedVideoFile)).duration;
-            if (typeof verifiedDuration === "number" && Number.isFinite(verifiedDuration) && verifiedDuration > MAX_VIDEO_DURATION_SECONDS) {
-                setBoxMessage(
-                    "durationErrorPreview",
-                    `مدة الفيديو (${formatDuration(verifiedDuration)}) تتجاوز الحد المسموح وهو 40 دقيقة.`
-                );
-                alert("عذراً، الحد الأقصى المسموح لنشر الفيديوهات هو 40 دقيقة.");
-                return;
-            }
-
-            if (selectedVideoFile.size > MAX_DIRECT_UPLOAD_BYTES) {
-                const msg = `حجم الفيديو (${formatMB(selectedVideoFile.size)}) يتجاوز حد التخزين المباشر (50MB). الصق رابط فيديو خارجي في الحقل المخصص للنشر.`;
+            if (selectedVideoFile.size > MAX_FREE_STORAGE_BYTES) {
+                const msg = `حجم الفيديو (${formatMB(selectedVideoFile.size)}) يتجاوز 50 MB (حد الخطة المجانية). صغّر حجمه أو أرسله عبر تخزين يقبل ملفات أكبر.`;
                 setBoxMessage("durationErrorPreview", msg);
                 alert(msg);
                 return;
             }
 
-            publishBtn.disabled = true;
-            publishBtn.style.background = '#cccccc';
-            progressContainer.style.display = 'block';
-            setProgress(5, `بدء الرفع المباشر (${formatMB(selectedVideoFile.size)})...`);
+            const btn = document.getElementById("finalPublishBtn");
+            btn.disabled = true; btn.style.background = "#ccc";
+            document.getElementById("progressBarContainer").style.display = "block";
+            setProgress(5, `بدء الرفع (${formatMB(selectedVideoFile.size)})...`);
 
             try {
-                const safeExt = (selectedVideoFile.name.split('.').pop() || 'mp4').replace(/[^a-zA-Z0-9]/g, '') || 'mp4';
-                const safeBase = selectedVideoFile.name
-                    .replace(/\.[^/.]+$/, '')
-                    .replace(/[^a-zA-Z0-9_-]/g, '_')
-                    .slice(0, 40) || 'video';
+                const safeExt = (selectedVideoFile.name.split(".").pop() || "mp4").replace(/[^a-zA-Z0-9]/g, "") || "mp4";
+                const safeBase = selectedVideoFile.name.replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40) || "video";
                 const storagePath = `studio/${Date.now()}_${safeBase}.${safeExt}`;
 
-                const videoUrl = await uploadDirectWithProgress(storagePath, selectedVideoFile);
+                const videoUrl = await uploadResumableTus(storagePath, selectedVideoFile);
+                setProgress(94, "جاري حفظ البيانات...");
 
-                setProgress(92, 'جاري حفظ البيانات في جدول videos...');
-                await insertVideoRecord({
-                    title,
-                    videoUrl,
-                    storageMode: "object_storage",
-                    height: selectedVideoDimensions.height || null,
-                    duration: verifiedDuration || null
-                });
+                const currentUser = resolvePublisherName();
+                const baseRecord = { title, url: videoUrl, video_url: videoUrl, author: currentUser, username: currentUser, created_at: new Date().toISOString() };
+                const extendedRecord = { ...baseRecord, storage_mode: "object_storage", compressed_sd: false, height: selectedVideoDimensions.height || null, duration: selectedVideoDuration ? Math.round(selectedVideoDuration) : null };
 
-                setProgress(100, 'تم النشر بنجاح!');
+                let { error: dbError } = await supabaseClient.from(VIDEOS_TABLE).insert([extendedRecord]);
+                if (dbError && /compressed_sd|duration|storage_mode|height|schema cache/i.test(dbError.message || "")) {
+                    dbError = (await supabaseClient.from(VIDEOS_TABLE).insert([baseRecord])).error;
+                }
+                if (dbError) throw new Error(dbError.message);
+
+                setProgress(100, "تم النشر بنجاح!");
                 setTimeout(() => { window.location.href = "index.html"; }, 400);
             } catch (err) {
-                console.error(err);
-                setBoxMessage("durationErrorPreview", err?.message || "حدث خطأ أثناء رفع الفيديو.");
-                alert(err?.message || "حدث خطأ أثناء رفع الفيديو.");
+                setBoxMessage("durationErrorPreview", err?.message || "تعذر رفع الفيديو.");
+                alert(err?.message || "تعذر رفع الفيديو.");
                 resetPublishState();
             }
         }
