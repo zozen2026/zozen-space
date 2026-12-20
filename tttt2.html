@@ -5,26 +5,35 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>نشر الفيديو - TTTT2</title>
     <style>
+        * {
+            box-sizing: border-box;
+        }
         body {
             background-color: #121212;
             color: white;
-            font-family: sans-serif;
+            font-family: system-ui, -apple-system, Arial, sans-serif;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             min-height: 100vh;
             margin: 0;
+            padding: 16px;
         }
         .box {
             background: #1e1e1e;
-            padding: 30px;
+            padding: 24px;
             border-radius: 12px;
-            width: 350px;
+            width: 100%;
+            max-width: 380px;
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 16px;
             box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        h3 {
+            margin: 0;
+            font-size: 15px;
         }
         .preview-box {
             width: 100%;
@@ -41,7 +50,7 @@
             height: 100%;
             object-fit: cover;
         }
-        input {
+        input, select {
             width: 100%;
             padding: 12px;
             background: #2a2a2a;
@@ -49,7 +58,19 @@
             color: white;
             border-radius: 6px;
             outline: none;
-            box-sizing: border-box;
+            font-size: 14px;
+        }
+        .policy-box {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            font-size: 12px;
+            color: #d4d4d8;
+            line-height: 1.5;
+        }
+        .policy-box input[type="checkbox"] {
+            width: auto;
+            margin-top: 3px;
         }
         button {
             background: #ff6600;
@@ -60,11 +81,22 @@
             font-size: 16px;
             font-weight: bold;
             cursor: pointer;
-            transition: 0.3s;
+            transition: 0.2s;
         }
-        button:hover {
-            opacity: 0.9;
+        button:hover:not(:disabled) {
+            opacity: 0.92;
         }
+        button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        .status {
+            font-size: 13px;
+            min-height: 18px;
+            color: #a1a1aa;
+        }
+        .status.ok { color: #22c55e; }
+        .status.err { color: #ef4444; }
     </style>
 </head>
 <body>
@@ -72,49 +104,166 @@
 <div class="box">
     <h3>معاينة الفيديو القادم من vvv2:</h3>
     <div class="preview-box">
-        <video id="autoPreview" controls muted></video>
+        <video id="autoPreview" controls muted playsinline></video>
     </div>
 
     <h3>اكتب العنوان:</h3>
     <input type="text" id="vTitle" placeholder="عنوان الفيديو...">
 
-    <button onclick="publish()">نشر إلى index و inndex</button>
+    <h3>وجهة النشر:</h3>
+    <select id="publishTarget">
+        <option value="r2">Cloudflare R2 (الرفع المباشر عبر Worker)</option>
+        <option value="cloud">السحابة (Supabase Database)</option>
+    </select>
+
+    <label class="policy-box">
+        <input type="checkbox" id="noMusicCheck" checked>
+        <span>أؤكد أن الفيديو خالٍ من الموسيقى والأغاني وفق سياسة Zozen Studio.</span>
+    </label>
+
+    <button id="publishBtn" onclick="publish()">نشر إلى index و inndex</button>
+    <div id="statusMsg" class="status" role="status"></div>
 </div>
 
 <script>
-    let videoUrl = "";
+    // إعدادات Cloudflare R2 (عبر Worker) و Supabase
+    const R2_UPLOAD_ENDPOINT = "https://flat-poetry-fc5c.workers.dev/upload";
+    const SUPABASE_REST_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co/rest/v1/";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
+    const VIDEOS_TABLE = "zozen_videos";
 
-    // سحب وقراءة الفيديو القادم من vvv2.html تلقائياً عند فتح الصفحة
-    window.addEventListener('DOMContentLoaded', () => {
-        videoUrl = localStorage.getItem('vvv2AutoVideo');
-        const previewVideo = document.getElementById('autoPreview');
+    let videoData = "";
+    const publishBtn = document.getElementById("publishBtn");
+    const statusMsg = document.getElementById("statusMsg");
 
-        if (videoUrl) {
-            previewVideo.src = videoUrl;
+    function setStatus(msg, type = "") {
+        statusMsg.textContent = msg;
+        statusMsg.className = "status" + (type ? " " + type : "");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+        videoData = localStorage.getItem("vvv2AutoVideo") || sessionStorage.getItem("recordedVideoData") || "";
+        const previewVideo = document.getElementById("autoPreview");
+
+        if (videoData) {
+            previewVideo.src = videoData;
         } else {
-            alert("لا يوجد فيديو جاهز. يرجى الذهاب إلى vvv2.html أولاً!");
+            setStatus("لا يوجد فيديو جاهز. ارجع إلى vvv2.html أولاً.", "err");
         }
     });
 
-    function publish() {
-        let title = document.getElementById('vTitle').value.trim();
+    async function dataUrlToBlob(dataUrl) {
+        const res = await fetch(dataUrl);
+        return await res.blob();
+    }
+
+    async function uploadToR2(title, blob) {
+        const formData = new FormData();
+        const ext = (blob.type && blob.type.includes("mp4")) ? "mp4" : "webm";
+        formData.append("file", blob, `short_${Date.now()}.${ext}`);
+        formData.append("title", title);
+        formData.append("type", "short");
+
+        const res = await fetch(R2_UPLOAD_ENDPOINT, {
+            method: "POST",
+            body: formData
+        });
+
+        if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(errText || `فشل الرفع إلى R2 (${res.status})`);
+        }
+
+        const data = await res.json();
+        return data.url || data.publicUrl || data.key || "";
+    }
+
+    async function saveToCloudSupabase(payload) {
+        const endpoint = `${SUPABASE_REST_URL.replace(/\/+$/, "")}/${VIDEOS_TABLE}`;
+        const res = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "apikey": SUPABASE_ANON_KEY,
+                "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+                "Prefer": "return=representation"
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(errText || `فشل الحفظ في السحابة (${res.status})`);
+        }
+
+        const rows = await res.json();
+        return rows?.[0]?.id || null;
+    }
+
+    function saveLocalRecord(record) {
+        const posts = JSON.parse(localStorage.getItem("publishedVideos")) || [];
+        posts.unshift(record);
+        localStorage.setItem("publishedVideos", JSON.stringify(posts));
+    }
+
+    async function publish() {
+        const title = document.getElementById("vTitle").value.trim();
+        const target = document.getElementById("publishTarget").value;
+        const noMusic = document.getElementById("noMusicCheck").checked;
 
         if (!title) {
-            alert('الرجاء كتابة العنوان أولاً!');
+            setStatus("الرجاء كتابة العنوان أولاً.", "err");
             return;
         }
-        if (!videoUrl) {
-            alert('لا يوجد فيديو مرفق!');
+        if (!videoData) {
+            setStatus("لا يوجد فيديو مرفق.", "err");
+            return;
+        }
+        if (!noMusic) {
+            setStatus("يجب تأكيد خلو الفيديو من الموسيقى والأغاني.", "err");
             return;
         }
 
-        // حفظ الفيديو في التخزين المحلي المشترك لكي تراه كل الملفات
-        let posts = JSON.parse(localStorage.getItem('publishedVideos')) || [];
-        posts.push({ title: title, url: videoUrl });
-        localStorage.setItem('publishedVideos', JSON.stringify(posts));
+        publishBtn.disabled = true;
 
-        // الانتقال إلى الصفحة الرئيسية (index.html) بعد النشر
-        window.location.href = 'inndex.html';
+        try {
+            let finalUrl = videoData;
+            let cloudId = null;
+
+            if (target === "r2") {
+                setStatus("جاري الرفع إلى Cloudflare R2...");
+                const blob = await dataUrlToBlob(videoData);
+                const uploadedUrl = await uploadToR2(title, blob);
+                if (!uploadedUrl) {
+                    throw new Error("لم يُرجع R2 رابط الفيديو.");
+                }
+                finalUrl = uploadedUrl;
+            } else {
+                setStatus("جاري الحفظ في السحابة (Supabase)...");
+                cloudId = await saveToCloudSupabase({
+                    title,
+                    post_type: "short",
+                    video_url: videoData,
+                    storage_target: "cloud",
+                    audio_policy_verified: true
+                });
+            }
+
+            saveLocalRecord({
+                title,
+                url: finalUrl,
+                storage: target,
+                cloud_id: cloudId,
+                post_type: "short",
+                created_at: new Date().toISOString()
+            });
+
+            setStatus("تم النشر بنجاح، جاري التحويل...", "ok");
+            window.location.href = "inndex.html";
+        } catch (err) {
+            setStatus(`تعذر النشر: ${err.message}`, "err");
+            publishBtn.disabled = false;
+        }
     }
 </script>
 
