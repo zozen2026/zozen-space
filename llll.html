@@ -263,12 +263,60 @@
         let isRecording = false;
         let isHidden = false;
         let isFlipping = false;
+        let isSaving = false;
         let finishAfterStop = false;
         let facingMode = "user";
         let currentDeviceId = "";
         let mediaRecorder = null;
         let recordedChunks = [];
+        let activeMimeType = "video/webm";
         let streamRef = null;
+
+        function saveVideoBlobToIndexedDB(blob) {
+            return new Promise((resolve) => {
+                if (!("indexedDB" in window)) return resolve(false);
+                const req = indexedDB.open("zozen_media_db", 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains("recordings")) {
+                        db.createObjectStore("recordings");
+                    }
+                };
+                req.onsuccess = () => {
+                    try {
+                        const tx = req.result.transaction("recordings", "readwrite");
+                        const store = tx.objectStore("recordings");
+                        const putReq = store.put(blob, "capturedVideoBlob");
+                        putReq.onsuccess = () => resolve(true);
+                        putReq.onerror = () => resolve(false);
+                    } catch (_) {
+                        resolve(false);
+                    }
+                };
+                req.onerror = () => resolve(false);
+            });
+        }
+
+        function setPauseIconPaused(paused) {
+            const i1 = document.getElementById("pause-icon1");
+            const i2 = document.getElementById("pause-icon2");
+            if (!i1 || !i2) return;
+            if (paused) {
+                i1.style.width = "0";
+                i1.style.height = "0";
+                i1.style.borderLeft = "15px solid white";
+                i1.style.borderTop = "10px solid transparent";
+                i1.style.borderBottom = "10px solid transparent";
+                i1.style.background = "transparent";
+                i2.style.display = "none";
+            } else {
+                i1.style.width = "2.5px";
+                i1.style.height = "18px";
+                i1.style.border = "none";
+                i1.style.background = "white";
+                i2.style.display = "block";
+            }
+        }
 
         function syncMirrorClass(label = "") {
             const preview = document.getElementById("camera-preview");
@@ -297,8 +345,7 @@
         }
 
         async function openStreamByConstraints(videoConstraint, withAudio = true) {
-            const constraints = { video: videoConstraint, audio: withAudio };
-            return await navigator.mediaDevices.getUserMedia(constraints);
+            return await navigator.mediaDevices.getUserMedia({ video: videoConstraint, audio: withAudio });
         }
 
         async function getStreamForFacing(mode) {
@@ -341,10 +388,7 @@
 
                 const activeTrack = streamRef && streamRef.getVideoTracks()[0];
                 const activeId = (activeTrack && activeTrack.getSettings && activeTrack.getSettings().deviceId) || currentDeviceId;
-
-                const alternative =
-                    videoInputs.find(cam => cam.deviceId && cam.deviceId !== activeId) ||
-                    videoInputs[0];
+                const alternative = videoInputs.find(cam => cam.deviceId && cam.deviceId !== activeId) || videoInputs[0];
 
                 if (!alternative || !alternative.deviceId) {
                     throw new Error("NO_ALT_CAMERA");
@@ -379,21 +423,36 @@
             preview.play().catch(() => {});
         }
 
-        function buildRecorder(stream) {
-            const candidates = [
-                "video/webm;codecs=vp9,opus",
-                "video/webm;codecs=vp8,opus",
-                "video/webm",
-                "video/mp4"
-            ];
-            let chosenMime = "";
+        function pickSupportedMimeType(hasAudio) {
+            const candidates = hasAudio
+                ? [
+                    "video/webm;codecs=vp8,opus",
+                    "video/webm;codecs=vp9,opus",
+                    "video/webm",
+                    "video/mp4"
+                ]
+                : [
+                    "video/webm;codecs=vp8",
+                    "video/webm;codecs=vp9",
+                    "video/webm",
+                    "video/mp4"
+                ];
+
             if (window.MediaRecorder && typeof MediaRecorder.isTypeSupported === "function") {
-                chosenMime = candidates.find(t => MediaRecorder.isTypeSupported(t)) || "";
+                return candidates.find(t => MediaRecorder.isTypeSupported(t)) || "";
             }
+            return "";
+        }
+
+        function buildRecorder(stream) {
+            const hasAudio = stream.getAudioTracks().some(t => t.readyState === "live");
+            const chosenMime = pickSupportedMimeType(hasAudio);
 
             const recorder = chosenMime
                 ? new MediaRecorder(stream, { mimeType: chosenMime })
                 : new MediaRecorder(stream);
+
+            activeMimeType = recorder.mimeType || chosenMime || "video/webm";
 
             recorder.ondataavailable = (event) => {
                 if (event.data && event.data.size > 0) {
@@ -401,23 +460,27 @@
                 }
             };
 
-            recorder.onstop = () => {
-                if (!finishAfterStop) return;
+            recorder.onstop = async () => {
+                if (!finishAfterStop || isSaving) return;
                 finishAfterStop = false;
+                isSaving = true;
 
-                const blobType = recorder.mimeType || "video/webm";
-                const blob = new Blob(recordedChunks, { type: blobType });
-                const reader = new FileReader();
+                const blob = new Blob(recordedChunks, { type: activeMimeType });
+                if (!blob.size || blob.size < 1024) {
+                    isSaving = false;
+                    alert("التسجيل قصير جداً أو فارغ؛ أعد المحاولة لثوانٍ أطول.");
+                    return;
+                }
 
-                reader.onloadend = () => {
-                    try {
-                        sessionStorage.setItem("capturedVideo", reader.result);
-                    } catch (_) {}
-                    stopStream(streamRef);
-                    streamRef = null;
-                    window.location.href = "vvv.html";
-                };
-                reader.readAsDataURL(blob);
+                try { sessionStorage.removeItem("capturedVideo"); } catch (_) {}
+                const saved = await saveVideoBlobToIndexedDB(blob);
+                if (!saved) {
+                    isSaving = false;
+                    alert("تعذر حفظ الفيديو محلياً؛ تحقق من مساحة المتصفح.");
+                    return;
+                }
+
+                window.location.href = "vvv.html";
             };
 
             return recorder;
@@ -436,33 +499,20 @@
         }
 
         async function flipCamera() {
-            if (isFlipping) return;
+            if (isFlipping || isSaving) return;
+            if (isRecording) {
+                alert("أوقف التسجيل أولاً ثم اقلب الكاميرا حتى لا يتلف ملف الفيديو.");
+                return;
+            }
             isFlipping = true;
 
             try {
                 const { stream: nextStream, nextMode, deviceId, label } = await getNextCameraStream();
-
-                if (mediaRecorder && mediaRecorder.state !== "inactive") {
-                    finishAfterStop = false;
-                    const prevRecorder = mediaRecorder;
-                    mediaRecorder = null;
-                    await new Promise((resolve) => {
-                        prevRecorder.addEventListener("stop", resolve, { once: true });
-                        prevRecorder.stop();
-                    });
-                }
-
                 stopStream(streamRef);
                 streamRef = nextStream;
                 facingMode = nextMode;
                 currentDeviceId = deviceId;
                 attachPreviewStream(streamRef, label);
-
-                if (isRecording) {
-                    finishAfterStop = true;
-                    mediaRecorder = buildRecorder(streamRef);
-                    mediaRecorder.start(250);
-                }
             } catch (err) {
                 if (err && err.message === "SINGLE_CAMERA") {
                     alert("هذا الجهاز لا يحتوي على كاميرا أخرى متاحة للتبديل.");
@@ -475,6 +525,8 @@
         }
 
         async function handleRecord() {
+            if (isSaving) return;
+
             if (!isRecording) {
                 try {
                     const hasLiveTrack = streamRef && streamRef.getVideoTracks().some(t => t.readyState === "live");
@@ -488,8 +540,9 @@
 
                     recordedChunks = [];
                     finishAfterStop = true;
+                    setPauseIconPaused(false);
                     mediaRecorder = buildRecorder(streamRef);
-                    mediaRecorder.start(250);
+                    mediaRecorder.start(1000);
 
                     document.getElementById("rec").classList.add("recording-state");
                     document.getElementById("pause").style.display = "flex";
@@ -501,13 +554,18 @@
                 isRecording = false;
                 document.getElementById("rec").classList.remove("recording-state");
                 document.getElementById("pause").style.display = "none";
+                setPauseIconPaused(false);
 
                 if (mediaRecorder && mediaRecorder.state !== "inactive") {
                     finishAfterStop = true;
+                    try {
+                        if (typeof mediaRecorder.requestData === "function") {
+                            mediaRecorder.requestData();
+                        }
+                    } catch (_) {}
                     mediaRecorder.stop();
                 } else {
-                    stopStream(streamRef);
-                    window.location.href = "vvv.html";
+                    alert("لا يوجد تسجيل نشط لحفظه.");
                 }
             }
         }
@@ -519,31 +577,13 @@
         }
 
         function togglePause() {
-            const i1 = document.getElementById("pause-icon1");
-            const i2 = document.getElementById("pause-icon2");
-
-            if (i1.style.display !== "none" && i1.style.borderLeft === "") {
-                i1.style.width = "0";
-                i1.style.height = "0";
-                i1.style.borderLeft = "15px solid white";
-                i1.style.borderTop = "10px solid transparent";
-                i1.style.borderBottom = "10px solid transparent";
-                i1.style.background = "transparent";
-                i2.style.display = "none";
-
-                if (mediaRecorder && mediaRecorder.state === "recording") {
-                    mediaRecorder.pause();
-                }
-            } else {
-                i1.style.width = "2.5px";
-                i1.style.height = "18px";
-                i1.style.border = "none";
-                i1.style.background = "white";
-                i2.style.display = "block";
-
-                if (mediaRecorder && mediaRecorder.state === "paused") {
-                    mediaRecorder.resume();
-                }
+            if (!mediaRecorder) return;
+            if (mediaRecorder.state === "recording") {
+                mediaRecorder.pause();
+                setPauseIconPaused(true);
+            } else if (mediaRecorder.state === "paused") {
+                mediaRecorder.resume();
+                setPauseIconPaused(false);
             }
         }
 
@@ -551,8 +591,9 @@
             initCamera();
         });
 
-        window.addEventListener("beforeunload", () => {
+        window.addEventListener("pagehide", () => {
             stopStream(streamRef);
+            streamRef = null;
         });
     </script>
 </body>
