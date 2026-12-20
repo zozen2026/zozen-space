@@ -2,9 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>معاينة الفيديو الطولي</title>
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             margin: 0;
             padding: 0;
@@ -12,17 +16,17 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            height: 100vh;
+            min-height: 100dvh;
             overflow: hidden;
             font-family: Arial, sans-serif;
         }
 
-        /* حاوية مستطيل طولي إجباري بأبعاد الهواتف (9:16) */
+        /* حاوية مستطيل طولي إجباري بأبعاد الهواتف (9:16) على الشاشات الكبيرة */
         .video-box {
             position: relative;
             width: 100%;
             max-width: 400px;
-            height: 90vh;
+            height: 90dvh;
             aspect-ratio: 9 / 16;
             background-color: #000;
             border-radius: 16px;
@@ -43,8 +47,8 @@
         /* زر الرجوع */
         .back-btn {
             position: absolute;
-            top: 15px;
-            right: 15px;
+            top: calc(15px + env(safe-area-inset-top));
+            right: calc(15px + env(safe-area-inset-right));
             width: 40px;
             height: 40px;
             border-radius: 50%;
@@ -71,7 +75,7 @@
         /* زر الصح البرمجي */
         .confirm-btn {
             position: absolute;
-            bottom: 20px;
+            bottom: calc(20px + env(safe-area-inset-bottom));
             left: 50%;
             transform: translateX(-50%);
             width: 60px;
@@ -100,6 +104,22 @@
 
         .back-btn:active { transform: scale(0.9); }
         .confirm-btn:active { transform: scale(0.9) translateX(-50%); }
+
+        /* على شاشات الموبايل: يملأ أبعاد الموبايل مباشرة بدون إطار أو حواف */
+        @media (max-width: 600px) {
+            body {
+                background-color: #000;
+            }
+
+            .video-box {
+                width: 100vw;
+                max-width: none;
+                height: 100dvh;
+                aspect-ratio: auto;
+                border-radius: 0;
+                box-shadow: none;
+            }
+        }
     </style>
 </head>
 <body>
