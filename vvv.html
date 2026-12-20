@@ -2,31 +2,34 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>مستقبل الفيديو - vvv</title>
     <style>
-        body { 
-            background: #0a0a0a; 
-            margin: 0; 
-            height: 100vh; 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            justify-content: center; 
+        body {
+            background: #0a0a0a;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
             font-family: sans-serif;
             color: #fff;
             position: relative;
             user-select: none;
+            padding: 16px;
+            box-sizing: border-box;
         }
 
         .back-nav-circle {
             position: absolute;
-            top: 30px;
-            right: 30px;
+            top: 24px;
+            right: 24px;
             width: 45px;
             height: 45px;
             border-radius: 50%;
             background: transparent;
-            border: 2px solid #e74c3c; 
+            border: 2px solid #e74c3c;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -43,23 +46,24 @@
             box-shadow: 0 0 15px rgba(231, 76, 60, 0.5);
             transform: scale(1.05);
         }
-        .back-arrow-right { 
-            width: 10px; 
-            height: 10px; 
-            border-right: 2px solid #fff; 
-            border-bottom: 2px solid #fff; 
-            transform: rotate(135deg); 
+        .back-arrow-right {
+            width: 10px;
+            height: 10px;
+            border-right: 2px solid #fff;
+            border-bottom: 2px solid #fff;
+            transform: rotate(135deg);
             margin-right: 4px;
         }
 
         .video-container {
-            width: 80%;
+            width: 92%;
             max-width: 700px;
+            min-height: 220px;
             border-radius: 12px;
             overflow: hidden;
             background: #000;
-            display: none; 
-            border: 4px solid #ffd700; 
+            display: none;
+            border: 4px solid #ffd700;
             box-shadow: 0 0 25px rgba(255, 215, 0, 0.4);
             position: relative;
         }
@@ -67,7 +71,10 @@
         video {
             width: 100%;
             height: auto;
+            max-height: 65vh;
             display: block;
+            background: #000;
+            object-fit: contain;
         }
 
         .overlay-text {
@@ -75,7 +82,7 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            background: rgba(0, 0, 0, 0.6);
+            background: rgba(0, 0, 0, 0.65);
             color: #fff;
             padding: 8px 16px;
             border-radius: 8px;
@@ -87,7 +94,8 @@
             display: none;
             z-index: 5;
             box-shadow: 0 0 10px rgba(0,0,0,0.5);
-            border: 1px dashed rgba(255,215,0,0.3);
+            border: 1px dashed rgba(255,215,0,0.45);
+            touch-action: none;
         }
 
         .controls-container {
@@ -157,12 +165,22 @@
             font-size: 16px;
             outline: none;
             width: 250px;
+            max-width: 70vw;
         }
 
         #status-msg {
             font-size: 18px;
-            color: #666;
+            color: #aaa;
             transition: 0.3s;
+            text-align: center;
+        }
+
+        #debug-hint {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #888;
+            text-align: center;
+            display: none;
         }
     </style>
 </head>
@@ -175,7 +193,7 @@
     <div id="status-msg">جاري تحميل الفيديو المسجل...</div>
 
     <div class="video-container" id="vid-box">
-        <video id="recordedVideo" controls autoplay></video>
+        <video id="recordedVideo" controls playsinline preload="auto"></video>
         <div class="overlay-text" id="video-overlay-text">انقر ثم اسحب لتحريكي!</div>
     </div>
 
@@ -187,34 +205,152 @@
 
         <div class="buttons-row">
             <button class="btn-action" id="add-text-btn">إضافة نص</button>
-            <!-- زر الانتقال لملف YYYY مع تفعيل سحب الفيديو -->
             <button class="success-btn" onclick="enableAndProceedToYYYY()" title="الانتقال للنشر">✓</button>
         </div>
     </div>
 
-    <script>
-        let currentVideoBase64 = "";
+    <div id="debug-hint"></div>
 
-        document.addEventListener("DOMContentLoaded", () => {
-            currentVideoBase64 = sessionStorage.getItem("capturedVideo");
+    <script>
+        let currentVideoSource = "";
+        let activeObjectUrl = null;
+        let isDragging = false;
+        let startX = 0, startY = 0, initialLeft = 0, initialTop = 0;
+
+        function readVideoBlobFromIndexedDB() {
+            return new Promise((resolve) => {
+                if (!("indexedDB" in window)) return resolve(null);
+                const req = indexedDB.open("zozen_media_db", 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains("recordings")) {
+                        db.createObjectStore("recordings");
+                    }
+                };
+                req.onsuccess = () => {
+                    try {
+                        const tx = req.result.transaction("recordings", "readonly");
+                        const store = tx.objectStore("recordings");
+                        const getReq = store.get("capturedVideoBlob");
+                        getReq.onsuccess = () => resolve(getReq.result || null);
+                        getReq.onerror = () => resolve(null);
+                    } catch (_) {
+                        resolve(null);
+                    }
+                };
+                req.onerror = () => resolve(null);
+            });
+        }
+
+        function normalizeVideoBlob(raw) {
+            if (!(raw instanceof Blob) || raw.size === 0) return null;
+            const t = (raw.type || "").toLowerCase();
+            if (t.startsWith("video/")) {
+                return raw;
+            }
+            // إذا كان نوع الملف مفقوداً أو عاماً، نغلفه كـ video/webm لتشغيله بشكل سليم
+            return new Blob([raw], { type: "video/webm" });
+        }
+
+        function isValidVideoSrc(src) {
+            if (!src || typeof src !== "string") return false;
+            const trimmed = src.trim();
+            if (trimmed.startsWith("blob:") || trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                return true;
+            }
+            if (trimmed.startsWith("data:video/") && trimmed.includes(";base64,") && trimmed.length > 200) {
+                return true;
+            }
+            return false;
+        }
+
+        function fixWebmDuration(videoEl) {
+            const onLoadedMeta = () => {
+                if (videoEl.duration === Infinity || isNaN(videoEl.duration) || videoEl.duration === 0) {
+                    const handleTimeUpdate = () => {
+                        videoEl.removeEventListener("timeupdate", handleTimeUpdate);
+                        try { videoEl.currentTime = 0; } catch (_) {}
+                    };
+                    videoEl.addEventListener("timeupdate", handleTimeUpdate);
+                    try { videoEl.currentTime = 1e101; } catch (_) {}
+                }
+            };
+            videoEl.addEventListener("loadedmetadata", onLoadedMeta, { once: true });
+        }
+
+        function saveOverlayPosition() {
+            const videoBox = document.getElementById("vid-box");
+            const overlay = document.getElementById("video-overlay-text");
+            if (!videoBox || !overlay || overlay.style.display === "none") return;
+
+            const boxRect = videoBox.getBoundingClientRect();
+            const txtRect = overlay.getBoundingClientRect();
+            if (!boxRect.width || !boxRect.height) return;
+
+            const leftPct = ((txtRect.left - boxRect.left) / boxRect.width) * 100;
+            const topPct = ((txtRect.top - boxRect.top) / boxRect.height) * 100;
+
+            try {
+                sessionStorage.setItem("zozen_overlay_text", overlay.innerText.trim());
+                sessionStorage.setItem("zozen_overlay_pos", JSON.stringify({
+                    leftPct: Math.max(0, Math.min(100, leftPct)),
+                    topPct: Math.max(0, Math.min(100, topPct))
+                }));
+            } catch (_) {}
+        }
+
+        document.addEventListener("DOMContentLoaded", async () => {
             const statusMsg = document.getElementById("status-msg");
+            const debugHint = document.getElementById("debug-hint");
             const videoBox = document.getElementById("vid-box");
             const controlsBox = document.getElementById("controls-box");
             const videoElement = document.getElementById("recordedVideo");
-            
+
             const addTextBtn = document.getElementById("add-text-btn");
             const inputContainer = document.getElementById("input-container");
             const userTextInput = document.getElementById("user-text");
             const confirmTextBtn = document.getElementById("confirm-text-btn");
             const videoOverlayText = document.getElementById("video-overlay-text");
 
-            if (currentVideoBase64) {
-                videoElement.src = currentVideoBase64;
+            const rawBlob = await readVideoBlobFromIndexedDB();
+            const storedBlob = normalizeVideoBlob(rawBlob);
+
+            if (storedBlob) {
+                activeObjectUrl = URL.createObjectURL(storedBlob);
+                currentVideoSource = activeObjectUrl;
+            } else {
+                const sessionSrc = sessionStorage.getItem("capturedVideo") || "";
+                if (isValidVideoSrc(sessionSrc)) {
+                    currentVideoSource = sessionSrc;
+                }
+            }
+
+            videoElement.addEventListener("error", () => {
+                const err = videoElement.error;
+                videoBox.style.display = "none";
+                controlsBox.style.display = "none";
+                statusMsg.style.display = "block";
+                statusMsg.innerText = "الفيديو المسجل تالف أو غير مدعوم في هذا المتصفح. أعد التصوير من llll.html.";
+                statusMsg.style.color = "#ff4444";
+                if (err) {
+                    debugHint.style.display = "block";
+                    debugHint.innerText = "رمز الخطأ: " + err.code;
+                }
+            });
+
+            if (currentVideoSource) {
+                fixWebmDuration(videoElement);
+                videoElement.src = currentVideoSource;
+                videoElement.load();
+
                 statusMsg.style.display = "none";
                 videoBox.style.display = "block";
-                controlsBox.style.display = "flex"; 
+                controlsBox.style.display = "flex";
+
+                // تشغيل تلقائي صامت لتجنب منع المتصفح إن لزم
+                videoElement.play().catch(() => {});
             } else {
-                statusMsg.innerText = "لم يتم العثور على أي فيديو مسجل. يجب بدء تسجيل فيديو اولاً.";
+                statusMsg.innerText = "لم يتم العثور على فيديو صالح. يجب بدء تسجيل فيديو أولاً من llll.html.";
                 statusMsg.style.color = "#ff4444";
             }
 
@@ -231,9 +367,14 @@
                     videoOverlayText.style.top = "50%";
                     videoOverlayText.style.left = "50%";
                     videoOverlayText.style.transform = "translate(-50%, -50%)";
-                    inputContainer.style.display = "none"; 
+                    inputContainer.style.display = "none";
+                    saveOverlayPosition();
                 } else {
                     videoOverlayText.style.display = "none";
+                    try {
+                        sessionStorage.removeItem("zozen_overlay_text");
+                        sessionStorage.removeItem("zozen_overlay_pos");
+                    } catch (_) {}
                 }
             });
 
@@ -241,16 +382,11 @@
                 if (e.key === "Enter") confirmTextBtn.click();
             });
 
-            // سحب وتحريك النص
-            let isDragging = false;
-            let startX, startY, initialLeft, initialTop;
-
             function startDrag(e) {
-                const pageX = e.pageX || e.touches[0].pageX;
-                const pageY = e.pageY || e.touches[0].pageY;
+                const point = e.touches ? e.touches[0] : e;
                 isDragging = true;
-                startX = pageX;
-                startY = pageY;
+                startX = point.pageX;
+                startY = point.pageY;
 
                 const rect = videoOverlayText.getBoundingClientRect();
                 const containerRect = videoBox.getBoundingClientRect();
@@ -265,26 +401,27 @@
             function doDrag(e) {
                 if (!isDragging) return;
                 e.preventDefault();
-                const pageX = e.pageX || e.touches[0].pageX;
-                const pageY = e.pageY || e.touches[0].pageY;
-                let newLeft = initialLeft + (pageX - startX);
-                let newTop = initialTop + (pageY - startY);
+                const point = e.touches ? e.touches[0] : e;
+                let newLeft = initialLeft + (point.pageX - startX);
+                let newTop = initialTop + (point.pageY - startY);
 
                 const containerRect = videoBox.getBoundingClientRect();
                 const textRect = videoOverlayText.getBoundingClientRect();
-                const maxLeft = containerRect.width - textRect.width;
-                const maxTop = containerRect.height - textRect.height;
+                const maxLeft = Math.max(0, containerRect.width - textRect.width);
+                const maxTop = Math.max(0, containerRect.height - textRect.height);
 
-                if (newLeft < 0) newLeft = 0;
-                if (newLeft > maxLeft) newLeft = maxLeft;
-                if (newTop < 0) newTop = 0;
-                if (newTop > maxTop) newTop = maxTop;
+                newLeft = Math.max(0, Math.min(newLeft, maxLeft));
+                newTop = Math.max(0, Math.min(newTop, maxTop));
 
                 videoOverlayText.style.left = newLeft + "px";
                 videoOverlayText.style.top = newTop + "px";
             }
 
-            function stopDrag() { isDragging = false; }
+            function stopDrag() {
+                if (!isDragging) return;
+                isDragging = false;
+                saveOverlayPosition();
+            }
 
             videoOverlayText.addEventListener("mousedown", startDrag);
             document.addEventListener("mousemove", doDrag);
@@ -294,15 +431,30 @@
             document.addEventListener("touchend", stopDrag);
         });
 
-        // **دالة التمكين والانتقال لـ YYYY**
-        function enableAndProceedToYYYY() {
-            if (currentVideoBase64) {
-                // تفعيل وحفظ الفيديو لكي يتم سحبه في YYYY.html
-                sessionStorage.setItem("capturedVideo", currentVideoBase64);
-                window.location.href = "YYYY.html";
-            } else {
-                alert("لا يوجد فيديو للمتابعة!");
+        window.addEventListener("beforeunload", () => {
+            if (activeObjectUrl) {
+                try { URL.revokeObjectURL(activeObjectUrl); } catch (_) {}
             }
+        });
+
+        function enableAndProceedToYYYY() {
+            if (!currentVideoSource) {
+                alert("لا يوجد فيديو للمتابعة!");
+                return;
+            }
+            const overlayText = document.getElementById("video-overlay-text");
+            if (overlayText && overlayText.style.display !== "none") {
+                saveOverlayPosition();
+            } else {
+                try {
+                    sessionStorage.removeItem("zozen_overlay_text");
+                    sessionStorage.removeItem("zozen_overlay_pos");
+                } catch (_) {}
+            }
+            if (currentVideoSource.startsWith("data:video/")) {
+                try { sessionStorage.setItem("capturedVideo", currentVideoSource); } catch (_) {}
+            }
+            window.location.href = "YYYY.html";
         }
     </script>
 </body>
