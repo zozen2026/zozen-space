@@ -215,9 +215,17 @@
         let currentVideoSource = "";
         let activeObjectUrl = null;
         let isDragging = false;
+        let isLoadingVideo = false;
         let startX = 0, startY = 0, initialLeft = 0, initialTop = 0;
 
-        function readVideoBlobFromIndexedDB() {
+        function releaseActiveObjectUrl() {
+            if (activeObjectUrl) {
+                try { URL.revokeObjectURL(activeObjectUrl); } catch (_) {}
+                activeObjectUrl = null;
+            }
+        }
+
+        function readRecordingRecordFromIndexedDB() {
             return new Promise((resolve) => {
                 if (!("indexedDB" in window)) return resolve(null);
                 const req = indexedDB.open("zozen_media_db", 1);
@@ -231,9 +239,23 @@
                     try {
                         const tx = req.result.transaction("recordings", "readonly");
                         const store = tx.objectStore("recordings");
-                        const getReq = store.get("capturedVideoBlob");
-                        getReq.onsuccess = () => resolve(getReq.result || null);
-                        getReq.onerror = () => resolve(null);
+                        const getBlobReq = store.get("capturedVideoBlob");
+                        const getMetaReq = store.get("capturedVideoMeta");
+
+                        let blobVal = null;
+                        let metaVal = null;
+                        let done = 0;
+
+                        const finish = () => {
+                            done += 1;
+                            if (done === 2) resolve({ blob: blobVal, meta: metaVal });
+                        };
+
+                        getBlobReq.onsuccess = () => { blobVal = getBlobReq.result || null; finish(); };
+                        getBlobReq.onerror = () => finish();
+
+                        getMetaReq.onsuccess = () => { metaVal = getMetaReq.result || null; finish(); };
+                        getMetaReq.onerror = () => finish();
                     } catch (_) {
                         resolve(null);
                     }
@@ -248,7 +270,6 @@
             if (t.startsWith("video/")) {
                 return raw;
             }
-            // إذا كان نوع الملف مفقوداً أو عاماً، نغلفه كـ video/webm لتشغيله بشكل سليم
             return new Blob([raw], { type: "video/webm" });
         }
 
@@ -299,7 +320,74 @@
             } catch (_) {}
         }
 
-        document.addEventListener("DOMContentLoaded", async () => {
+        async function loadLatestRecording(forceFresh = false) {
+            if (isLoadingVideo) return;
+            isLoadingVideo = true;
+
+            const statusMsg = document.getElementById("status-msg");
+            const debugHint = document.getElementById("debug-hint");
+            const videoBox = document.getElementById("vid-box");
+            const controlsBox = document.getElementById("controls-box");
+            const videoElement = document.getElementById("recordedVideo");
+
+            try {
+                if (forceFresh) {
+                    videoElement.pause();
+                    videoElement.removeAttribute("src");
+                    videoElement.load();
+                    releaseActiveObjectUrl();
+                    currentVideoSource = "";
+                }
+
+                debugHint.style.display = "none";
+                statusMsg.style.display = "block";
+                statusMsg.style.color = "#aaa";
+                statusMsg.innerText = "جاري تحميل الفيديو المسجل...";
+
+                const record = await readRecordingRecordFromIndexedDB();
+                const storedBlob = normalizeVideoBlob(record && record.blob);
+                const expectedId = (() => {
+                    try { return sessionStorage.getItem("zozen_recording_id") || ""; } catch (_) { return ""; }
+                })();
+                const metaId = (record && record.meta && record.meta.id) || "";
+
+                if (storedBlob) {
+                    releaseActiveObjectUrl();
+                    activeObjectUrl = URL.createObjectURL(storedBlob);
+                    currentVideoSource = activeObjectUrl;
+
+                    if (expectedId && metaId && expectedId !== metaId) {
+                        debugHint.style.display = "block";
+                        debugHint.innerText = "تنبيه: معرّف الجلسة لا يطابق آخر حفظ، تم عرض أحدث ملف متاح.";
+                    }
+                } else {
+                    const sessionSrc = sessionStorage.getItem("capturedVideo") || "";
+                    if (isValidVideoSrc(sessionSrc)) {
+                        currentVideoSource = sessionSrc;
+                    }
+                }
+
+                if (currentVideoSource) {
+                    fixWebmDuration(videoElement);
+                    videoElement.src = currentVideoSource;
+                    videoElement.load();
+
+                    statusMsg.style.display = "none";
+                    videoBox.style.display = "block";
+                    controlsBox.style.display = "flex";
+                    videoElement.play().catch(() => {});
+                } else {
+                    videoBox.style.display = "none";
+                    controlsBox.style.display = "none";
+                    statusMsg.innerText = "لم يتم العثور على فيديو صالح. يجب بدء تسجيل فيديو أولاً من llll.html.";
+                    statusMsg.style.color = "#ff4444";
+                }
+            } finally {
+                isLoadingVideo = false;
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
             const statusMsg = document.getElementById("status-msg");
             const debugHint = document.getElementById("debug-hint");
             const videoBox = document.getElementById("vid-box");
@@ -311,19 +399,6 @@
             const userTextInput = document.getElementById("user-text");
             const confirmTextBtn = document.getElementById("confirm-text-btn");
             const videoOverlayText = document.getElementById("video-overlay-text");
-
-            const rawBlob = await readVideoBlobFromIndexedDB();
-            const storedBlob = normalizeVideoBlob(rawBlob);
-
-            if (storedBlob) {
-                activeObjectUrl = URL.createObjectURL(storedBlob);
-                currentVideoSource = activeObjectUrl;
-            } else {
-                const sessionSrc = sessionStorage.getItem("capturedVideo") || "";
-                if (isValidVideoSrc(sessionSrc)) {
-                    currentVideoSource = sessionSrc;
-                }
-            }
 
             videoElement.addEventListener("error", () => {
                 const err = videoElement.error;
@@ -338,21 +413,7 @@
                 }
             });
 
-            if (currentVideoSource) {
-                fixWebmDuration(videoElement);
-                videoElement.src = currentVideoSource;
-                videoElement.load();
-
-                statusMsg.style.display = "none";
-                videoBox.style.display = "block";
-                controlsBox.style.display = "flex";
-
-                // تشغيل تلقائي صامت لتجنب منع المتصفح إن لزم
-                videoElement.play().catch(() => {});
-            } else {
-                statusMsg.innerText = "لم يتم العثور على فيديو صالح. يجب بدء تسجيل فيديو أولاً من llll.html.";
-                statusMsg.style.color = "#ff4444";
-            }
+            loadLatestRecording(true);
 
             addTextBtn.addEventListener("click", () => {
                 inputContainer.style.display = "flex";
@@ -431,10 +492,14 @@
             document.addEventListener("touchend", stopDrag);
         });
 
-        window.addEventListener("beforeunload", () => {
-            if (activeObjectUrl) {
-                try { URL.revokeObjectURL(activeObjectUrl); } catch (_) {}
+        window.addEventListener("pageshow", (event) => {
+            if (event.persisted) {
+                loadLatestRecording(true);
             }
+        });
+
+        window.addEventListener("pagehide", () => {
+            releaseActiveObjectUrl();
         });
 
         function enableAndProceedToYYYY() {
