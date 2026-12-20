@@ -272,6 +272,8 @@
         let activeMimeType = "video/webm";
         let streamRef = null;
 
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
         function saveVideoBlobToIndexedDB(blob) {
             return new Promise((resolve) => {
                 if (!("indexedDB" in window)) return resolve(false);
@@ -340,8 +342,12 @@
             if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") {
                 return [];
             }
-            const devices = await navigator.mediaDevices.enumerateDevices();
-            return devices.filter(d => d.kind === "videoinput");
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                return devices.filter(d => d.kind === "videoinput");
+            } catch (_) {
+                return [];
+            }
         }
 
         async function openStreamByConstraints(videoConstraint, withAudio = true) {
@@ -351,10 +357,9 @@
         async function getStreamForFacing(mode) {
             const attempts = [
                 () => openStreamByConstraints({ facingMode: { ideal: mode } }, true),
-                () => openStreamByConstraints({ facingMode: mode }, true),
                 () => openStreamByConstraints({ facingMode: { ideal: mode } }, false),
-                () => openStreamByConstraints({ facingMode: mode }, false),
-                () => openStreamByConstraints({ facingMode: { exact: mode } }, false)
+                () => openStreamByConstraints({ facingMode: { exact: mode } }, false),
+                () => openStreamByConstraints(true, false)
             ];
 
             let lastErr = null;
@@ -374,8 +379,12 @@
             const activeTrack = previousStream && previousStream.getVideoTracks()[0];
             const activeId = (activeTrack && activeTrack.getSettings && activeTrack.getSettings().deviceId) || currentDeviceId;
 
+            const preview = document.getElementById("camera-preview");
+            if (preview) preview.srcObject = null;
+
             stopStream(previousStream);
             streamRef = null;
+            await sleep(220);
 
             try {
                 const stream = await getStreamForFacing(targetMode);
@@ -394,8 +403,9 @@
 
                 for (const cam of ordered) {
                     const altRuns = [
-                        () => openStreamByConstraints({ deviceId: { ideal: cam.deviceId } }, true),
-                        () => openStreamByConstraints({ deviceId: { ideal: cam.deviceId } }, false)
+                        () => openStreamByConstraints({ deviceId: { exact: cam.deviceId } }, true),
+                        () => openStreamByConstraints({ deviceId: { exact: cam.deviceId } }, false),
+                        () => openStreamByConstraints({ deviceId: cam.deviceId }, false)
                     ];
                     for (const run of altRuns) {
                         try {
@@ -411,6 +421,7 @@
                     }
                 }
 
+                // إعادة فتح الكاميرا السابقة عند فشل التبديل
                 try {
                     const fallbackStream = await getStreamForFacing(facingMode);
                     streamRef = fallbackStream;
@@ -418,11 +429,10 @@
                     attachPreviewStream(streamRef, (track && track.label) || "");
                 } catch (_) {}
 
-                if (videoInputs.length < 2) {
-                    throw new Error("SINGLE_CAMERA");
-                }
                 const err = new Error("SWITCH_FAILED");
-                err.causeName = firstErr && firstErr.name ? firstErr.name : "UnknownError";
+                err.causeName = (firstErr && firstErr.name) || "UnknownError";
+                err.causeMsg = (firstErr && firstErr.message) || "";
+                err.camCount = videoInputs.length;
                 throw err;
             }
         }
@@ -524,12 +534,10 @@
                 currentDeviceId = deviceId;
                 attachPreviewStream(streamRef, label);
             } catch (err) {
-                if (err && err.message === "SINGLE_CAMERA") {
-                    alert("هذا الجهاز لا يظهر له سوى كاميرا واحدة للمتصفح.");
-                } else {
-                    const detail = err && err.causeName ? ` (${err.causeName})` : "";
-                    alert("تعذر فتح الكاميرا الخلفية" + detail + ". جرّب فتح الصفحة عبر HTTPS أو من متصفح Chrome/Safari مباشرة.");
-                }
+                const name = (err && err.causeName) || "";
+                const msg = (err && err.causeMsg) || "";
+                const count = (err && typeof err.camCount === "number") ? ` | الكاميرات: ${err.camCount}` : "";
+                alert(`تعذر فتح الكاميرا الخلفية (${name}${msg ? ": " + msg : ""}${count}). افتح الرابط في Chrome أو Safari مباشرة.`);
             } finally {
                 isFlipping = false;
             }
