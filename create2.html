@@ -61,7 +61,7 @@
         .modal-close-btn { position: absolute; top: 10px; left: 10px; background: transparent; border: none; font-size: 20px; color: #666; cursor: pointer; }
         .modal-text { margin-top: 15px; font-size: 16px; font-weight: bold; color: #333; }
         .duration-notice { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; margin: 12px 0; text-align: right; }
-        .duration-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 9px 12px; font-size: 13px; font-weight: bold; margin-bottom: 10px; display: none; text-align: right; }
+        .duration-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 9px 12px; font-size: 13px; font-weight: bold; margin-bottom: 10px; display: none; text-align: right; word-break: break-word; }
         .duration-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; border-radius: 8px; padding: 9px 12px; font-size: 13px; font-weight: bold; margin-bottom: 10px; display: none; text-align: right; }
         .size-info { font-size: 12px; color: #555; margin-bottom: 10px; text-align: right; }
         .permission-buttons { margin-top: 20px; display: flex; gap: 10px; justify-content: center; }
@@ -210,8 +210,9 @@
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        // ضع رابط Cloudflare Worker الخاص بك هنا لتفعيل الرفع التلقائي للملفات فوق 50 MB
-        const LARGE_VIDEO_UPLOAD_ENDPOINT = "https://YOUR-WORKER.workers.dev/upload";
+        // استبدل النطاق الفرعي إذا كان مختلفاً في صفحة العامل flat-poetry-fc5c داخل Cloudflare
+        const LARGE_VIDEO_UPLOAD_ENDPOINT = "https://flat-poetry-fc5c.mustasrnnnl15690553.workers.dev/upload";
+        const R2_PUBLIC_BASE = "https://pub-3d64b393e9a04709938c28bfcd7e7959.r2.dev";
 
         const VIDEOS_BUCKET = "videos";
         const VIDEOS_TABLE = "videos";
@@ -423,7 +424,10 @@
                         setProgress(pct, `رفع ${pct}% (${formatMB(uploaded)} / ${formatMB(total)} • ${speed.toFixed(1)} MB/s)`);
                     },
                     onSuccess() {
-                        resolve(`${SUPABASE_URL}/storage/v1/object/public/${VIDEOS_BUCKET}/${storagePath}`);
+                        resolve({
+                            url: `${SUPABASE_URL}/storage/v1/object/public/${VIDEOS_BUCKET}/${storagePath}`,
+                            key: storagePath
+                        });
                     }
                 });
                 upload.findPreviousUploads().then((prev) => {
@@ -436,9 +440,9 @@
         function uploadToExternalStorage(file) {
             return new Promise((resolve, reject) => {
                 const xhr = new XMLHttpRequest();
-                xhr.open("PUT", LARGE_VIDEO_UPLOAD_ENDPOINT, true);
-                xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
-                xhr.setRequestHeader("X-File-Name", file.name || "video.mp4");
+                xhr.open("POST", LARGE_VIDEO_UPLOAD_ENDPOINT, true);
+                xhr.timeout = 10 * 60 * 1000;
+                xhr.setRequestHeader("X-File-Name", encodeURIComponent(file.name || "video.mp4"));
 
                 const startedAt = Date.now();
                 xhr.upload.onprogress = (e) => {
@@ -449,19 +453,23 @@
                 };
 
                 xhr.onload = () => {
-                    if (xhr.status >= 200 && xhr.status < 300) {
-                        try {
-                            const data = JSON.parse(xhr.responseText || "{}");
-                            if (data.url) return resolve(data.url);
-                        } catch (_) {}
-                        reject(new Error("تم الرفع لكن لم يرجع رابط الفيديو."));
+                    let data = {};
+                    try { data = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+                    if (xhr.status >= 200 && xhr.status < 300 && (data.url || data.key)) {
+                        const cleanKey = String(data.key || "").replace(/^\/+/, "");
+                        const finalUrl = data.url || `${R2_PUBLIC_BASE.replace(/\/+$/, "")}/${cleanKey}`;
+                        resolve({ url: finalUrl, key: cleanKey || finalUrl });
                     } else {
-                        reject(new Error(`فشل رفع الفيديو الكبير (HTTP ${xhr.status}).`));
+                        reject(new Error(data.error || `فشل رفع الفيديو الكبير (HTTP ${xhr.status}): ${xhr.responseText?.slice(0, 120) || "بدون تفاصيل"}`));
                     }
                 };
 
-                xhr.onerror = () => reject(new Error("تعذر الاتصال بخادم الفيديوهات الكبيرة."));
-                xhr.send(file);
+                xhr.ontimeout = () => reject(new Error("انتهت مهلة رفع الفيديو الكبير إلى R2."));
+                xhr.onerror = () => reject(new Error("تعذر الاتصال بخادم R2 (تحقق من رابط العامل flat-poetry-fc5c أو CORS)."));
+
+                const formData = new FormData();
+                formData.append("file", file, file.name || "video.mp4");
+                xhr.send(formData);
             });
         }
 
@@ -479,8 +487,8 @@
             }
 
             const isLarge = selectedVideoFile.size > MAX_FREE_STORAGE_BYTES;
-            if (isLarge && LARGE_VIDEO_UPLOAD_ENDPOINT.includes("YOUR-WORKER")) {
-                const msg = "الفيديو أكبر من 50 MB؛ اربط رابط Cloudflare Worker في LARGE_VIDEO_UPLOAD_ENDPOINT لتفعيل الرفع التلقائي.";
+            if (isLarge && (!LARGE_VIDEO_UPLOAD_ENDPOINT || LARGE_VIDEO_UPLOAD_ENDPOINT.includes("YOUR-WORKER") || LARGE_VIDEO_UPLOAD_ENDPOINT.includes("zozen-r2-uploader"))) {
+                const msg = "الفيديو أكبر من 50 MB؛ اربط رابط العامل الصحيح flat-poetry-fc5c في LARGE_VIDEO_UPLOAD_ENDPOINT.";
                 setBoxMessage("durationErrorPreview", msg);
                 alert(msg);
                 return;
@@ -492,26 +500,44 @@
             setProgress(5, `بدء الرفع (${formatMB(selectedVideoFile.size)})...`);
 
             try {
-                let videoUrl = "";
+                let uploadResult;
+                let storageProvider = "supabase";
                 let storageMode = "object_storage";
 
                 if (isLarge) {
-                    videoUrl = await uploadToExternalStorage(selectedVideoFile);
+                    uploadResult = await uploadToExternalStorage(selectedVideoFile);
+                    storageProvider = "r2";
                     storageMode = "external_r2";
                 } else {
                     const safeExt = (selectedVideoFile.name.split(".").pop() || "mp4").replace(/[^a-zA-Z0-9]/g, "") || "mp4";
                     const safeBase = selectedVideoFile.name.replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40) || "video";
                     const storagePath = `studio/${Date.now()}_${safeBase}.${safeExt}`;
-                    videoUrl = await uploadResumableTus(storagePath, selectedVideoFile);
+                    uploadResult = await uploadResumableTus(storagePath, selectedVideoFile);
                 }
 
+                const videoUrl = uploadResult.url;
                 setProgress(94, "جاري حفظ البيانات...");
                 const currentUser = resolvePublisherName();
-                const baseRecord = { title, url: videoUrl, video_url: videoUrl, author: currentUser, username: currentUser, created_at: new Date().toISOString() };
-                const extendedRecord = { ...baseRecord, storage_mode: storageMode, compressed_sd: false, height: selectedVideoDimensions.height || null, duration: verifiedDuration ? Math.round(verifiedDuration) : null };
+                const baseRecord = {
+                    title,
+                    url: videoUrl,
+                    video_url: videoUrl,
+                    author: currentUser,
+                    username: currentUser,
+                    created_at: new Date().toISOString()
+                };
+                const extendedRecord = {
+                    ...baseRecord,
+                    storage_mode: storageMode,
+                    storage_provider: storageProvider,
+                    storage_key: uploadResult.key,
+                    compressed_sd: false,
+                    height: selectedVideoDimensions.height || null,
+                    duration: verifiedDuration ? Math.round(verifiedDuration) : null
+                };
 
                 let { error: dbError } = await supabaseClient.from(VIDEOS_TABLE).insert([extendedRecord]);
-                if (dbError && /compressed_sd|duration|storage_mode|height|schema cache/i.test(dbError.message || "")) {
+                if (dbError && /compressed_sd|duration|storage_mode|storage_provider|storage_key|height|schema cache/i.test(dbError.message || "")) {
                     dbError = (await supabaseClient.from(VIDEOS_TABLE).insert([baseRecord])).error;
                 }
                 if (dbError) throw new Error(dbError.message);
