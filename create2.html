@@ -153,7 +153,7 @@
 
             <div class="duration-notice">
                 <i class="fas fa-bolt"></i>
-                <strong>نشر تلقائي حتى 40 دقيقة:</strong> الملفات حتى <strong>50 MB</strong> تُرفع مباشرة إلى Supabase، والملفات الأكبر تُوجّه تلقائياً إلى خادم R2 المربوط.
+                <strong>نشر تلقائي حتى 40 دقيقة:</strong> الملفات حتى <strong>50 MB</strong> تُرفع مباشرة إلى Supabase، والملفات الأكبر تُرفع مجزأة (Multipart) إلى R2.
             </div>
 
             <div id="permissionButtons" class="permission-buttons">
@@ -210,13 +210,20 @@
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        const LARGE_VIDEO_UPLOAD_ENDPOINT = "https://flat-poetry-fc5c.mustasrnnnl15690553.workers.dev/upload";
+        const WORKER_BASE_URL = "https://flat-poetry-fc5c.mustasrnnnl15690553.workers.dev";
+        const LARGE_VIDEO_UPLOAD_ENDPOINT = `${WORKER_BASE_URL}/upload`;
+        const MULTIPART_CREATE_ENDPOINT = `${WORKER_BASE_URL}/multipart/create`;
+        const MULTIPART_PART_ENDPOINT = `${WORKER_BASE_URL}/multipart/part`;
+        const MULTIPART_COMPLETE_ENDPOINT = `${WORKER_BASE_URL}/multipart/complete`;
+        const MULTIPART_ABORT_ENDPOINT = `${WORKER_BASE_URL}/multipart/abort`;
         const R2_PUBLIC_BASE = "https://pub-3d64b393e9a04709938c28bfcd7e7959.r2.dev";
+        const R2_PREFIX = "Zoozen";
 
         const VIDEOS_BUCKET = "videos";
         const VIDEOS_TABLE = "videos";
         const MAX_VIDEO_DURATION_SECONDS = 2400; // 40 دقيقة
         const MAX_FREE_STORAGE_BYTES = 50 * 1024 * 1024; // 50 MB
+        const MULTIPART_CHUNK_BYTES = 8 * 1024 * 1024; // 8 MB لكل جزء (أعلى من حد 5 MB في R2)
 
         let selectedVideoFile = null;
         let selectedVideoDuration = null;
@@ -224,6 +231,12 @@
         let previewObjectUrl = null;
 
         const formatMB = (bytes) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+
+        function buildObjectKey(file) {
+            const safeExt = (file.name.split(".").pop() || "mp4").replace(/[^a-zA-Z0-9]/g, "") || "mp4";
+            const safeBase = file.name.replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40) || "video";
+            return `${R2_PREFIX}/${Date.now()}_${safeBase}.${safeExt}`;
+        }
 
         function probeVideoMeta(file) {
             return new Promise((resolve) => {
@@ -334,7 +347,7 @@
                         return;
                     }
                     const routeText = file.size > MAX_FREE_STORAGE_BYTES
-                        ? "سيُوجّه تلقائياً إلى خادم R2"
+                        ? "سيُرفع مجزأً إلى R2"
                         : "مناسب للرفع المباشر";
                     setBoxMessage("resolutionInfoStudio", `الحجم ${formatMB(file.size)} — ${routeText}.`);
                     enableOkButton();
@@ -360,7 +373,7 @@
             const isLarge = selectedVideoFile.size > MAX_FREE_STORAGE_BYTES;
             publishBtn.disabled = false;
             if (isLarge) {
-                setBoxMessage("resolutionInfoPreview", "الحجم فوق 50 MB: سيتم إرساله تلقائياً إلى خادم R2 المربوط.");
+                setBoxMessage("resolutionInfoPreview", "الحجم فوق 50 MB: سيتم رفعه مجزأً (Multipart) إلى R2.");
             }
 
             player.style.display = "block";
@@ -436,7 +449,99 @@
             });
         }
 
-        function uploadToExternalStorage(file) {
+        function uploadSingleChunk(url, blob, partNumber, uploadId, key) {
+            return new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open("PUT", url, true);
+                xhr.timeout = 3 * 60 * 1000;
+                xhr.setRequestHeader("X-Upload-Id", uploadId);
+                xhr.setRequestHeader("X-Part-Number", String(partNumber));
+                xhr.setRequestHeader("X-Object-Key", encodeURIComponent(key));
+                xhr.setRequestHeader("Content-Type", "application/octet-stream");
+
+                xhr.onload = () => {
+                    let data = {};
+                    try { data = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+                    const etag = data.etag || data.ETag || xhr.getResponseHeader("ETag") || "";
+                    if (xhr.status >= 200 && xhr.status < 300 && etag) {
+                        resolve({ partNumber, etag: String(etag).replace(/^"+|"+$/g, "") });
+                    } else {
+                        reject(new Error(data.error || `فشل رفع الجزء ${partNumber} (HTTP ${xhr.status})`));
+                    }
+                };
+                xhr.ontimeout = () => reject(new Error(`انتهت مهلة رفع الجزء ${partNumber}.`));
+                xhr.onerror = () => reject(new Error(`تعذر الاتصال أثناء رفع الجزء ${partNumber}.`));
+                xhr.send(blob);
+            });
+        }
+
+        async function uploadMultipartToR2(file) {
+            const key = buildObjectKey(file);
+            const contentType = file.type || "video/mp4";
+
+            const createRes = await fetch(MULTIPART_CREATE_ENDPOINT, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ key, contentType, fileName: file.name || "video.mp4" })
+            });
+
+            if (createRes.status === 404) {
+                throw new Error("MULTIPART_NOT_SUPPORTED");
+            }
+            const createData = await createRes.json().catch(() => ({}));
+            if (!createRes.ok || !createData.uploadId) {
+                throw new Error(createData.error || `فشل بدء الرفع المجزأ (HTTP ${createRes.status})`);
+            }
+
+            const uploadId = createData.uploadId;
+            const objectKey = createData.key || key;
+            const totalParts = Math.ceil(file.size / MULTIPART_CHUNK_BYTES);
+            const parts = [];
+            const startedAt = Date.now();
+            let uploadedBytes = 0;
+
+            try {
+                for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
+                    const start = (partNumber - 1) * MULTIPART_CHUNK_BYTES;
+                    const end = Math.min(start + MULTIPART_CHUNK_BYTES, file.size);
+                    const chunk = file.slice(start, end);
+
+                    const partUrl = `${MULTIPART_PART_ENDPOINT}?key=${encodeURIComponent(objectKey)}&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`;
+                    const uploadedPart = await uploadSingleChunk(partUrl, chunk, partNumber, uploadId, objectKey);
+                    parts.push(uploadedPart);
+
+                    uploadedBytes += chunk.size;
+                    const pct = Math.round((uploadedBytes / file.size) * 88);
+                    const speed = (uploadedBytes / (1024 * 1024)) / Math.max(0.2, (Date.now() - startedAt) / 1000);
+                    setProgress(pct, `رفع مجزأ R2 ${pct}% (جزء ${partNumber}/${totalParts} • ${speed.toFixed(1)} MB/s)`);
+                }
+
+                setProgress(90, "جاري تجميع الأجزاء في R2...");
+                const completeRes = await fetch(MULTIPART_COMPLETE_ENDPOINT, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ key: objectKey, uploadId, parts })
+                });
+                const completeData = await completeRes.json().catch(() => ({}));
+                if (!completeRes.ok) {
+                    throw new Error(completeData.error || `فشل إتمام الرفع المجزأ (HTTP ${completeRes.status})`);
+                }
+
+                const finalUrl = completeData.url || `${R2_PUBLIC_BASE.replace(/\/+$/, "")}/${objectKey}`;
+                return { url: finalUrl, key: objectKey };
+            } catch (err) {
+                if (err?.message !== "MULTIPART_NOT_SUPPORTED") {
+                    fetch(MULTIPART_ABORT_ENDPOINT, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ key: objectKey, uploadId })
+                    }).catch(() => {});
+                }
+                throw err;
+            }
+        }
+
+        function uploadToExternalStorageFallback(file) {
             return new Promise((resolve, reject) => {
                 const xhr = new XMLHttpRequest();
                 xhr.open("POST", LARGE_VIDEO_UPLOAD_ENDPOINT, true);
@@ -453,10 +558,6 @@
                     setProgress(pct, `رفع لخادم R2 ${pct}% (${formatMB(e.loaded)} / ${formatMB(e.total)} • ${speed.toFixed(1)} MB/s)`);
                 };
 
-                xhr.upload.onload = () => {
-                    setProgress(90, "اكتمل الإرسال، بانتظار تأكيد خادم R2...");
-                };
-
                 xhr.onload = () => {
                     let data = {};
                     try { data = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
@@ -470,16 +571,23 @@
                 };
 
                 xhr.ontimeout = () => reject(new Error("انتهت مهلة رفع الفيديو الكبير إلى R2."));
-                xhr.onabort = () => reject(new Error("تم إلغاء رفع الفيديو إلى R2."));
-                xhr.onerror = () => {
-                    const origin = window.location.origin;
-                    reject(new Error(`تعذر الاتصال بخادم R2 (تحقق من رابط العامل flat-poetry-fc5c، أو CORS للأصل ${origin}، أو حدود حجم الطلب في Worker).`));
-                };
+                xhr.onerror = () => reject(new Error(`تعذر الاتصال بخادم R2 (تحقق من رابط العامل flat-poetry-fc5c أو CORS للأصل ${window.location.origin}).`));
 
                 const formData = new FormData();
                 formData.append("file", file, file.name || "video.mp4");
                 xhr.send(formData);
             });
+        }
+
+        async function uploadToExternalStorage(file) {
+            try {
+                return await uploadMultipartToR2(file);
+            } catch (err) {
+                if (err?.message === "MULTIPART_NOT_SUPPORTED") {
+                    return await uploadToExternalStorageFallback(file);
+                }
+                throw err;
+            }
         }
 
         async function uploadVideoToCloud() {
@@ -496,13 +604,6 @@
             }
 
             const isLarge = selectedVideoFile.size > MAX_FREE_STORAGE_BYTES;
-            if (isLarge && (!LARGE_VIDEO_UPLOAD_ENDPOINT || LARGE_VIDEO_UPLOAD_ENDPOINT.includes("YOUR-WORKER") || LARGE_VIDEO_UPLOAD_ENDPOINT.includes("zozen-r2-uploader"))) {
-                const msg = "الفيديو أكبر من 50 MB؛ اربط رابط العامل الصحيح flat-poetry-fc5c في LARGE_VIDEO_UPLOAD_ENDPOINT.";
-                setBoxMessage("durationErrorPreview", msg);
-                alert(msg);
-                return;
-            }
-
             const btn = document.getElementById("finalPublishBtn");
             btn.disabled = true; btn.style.background = "#ccc";
             document.getElementById("progressBarContainer").style.display = "block";
@@ -516,7 +617,7 @@
                 if (isLarge) {
                     uploadResult = await uploadToExternalStorage(selectedVideoFile);
                     storageProvider = "r2";
-                    storageMode = "external_r2";
+                    storageMode = "external_r2_multipart";
                 } else {
                     const safeExt = (selectedVideoFile.name.split(".").pop() || "mp4").replace(/[^a-zA-Z0-9]/g, "") || "mp4";
                     const safeBase = selectedVideoFile.name.replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40) || "video";
