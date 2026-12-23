@@ -223,7 +223,7 @@
         const VIDEOS_TABLE = "videos";
         const MAX_VIDEO_DURATION_SECONDS = 2400; // 40 دقيقة
         const MAX_FREE_STORAGE_BYTES = 50 * 1024 * 1024; // 50 MB
-        const MULTIPART_CHUNK_BYTES = 8 * 1024 * 1024; // 8 MB لكل جزء (أعلى من حد 5 MB في R2)
+        const MULTIPART_CHUNK_BYTES = 6 * 1024 * 1024; // 6 MB لكل جزء (أعلى من حد 5 MB في R2)
 
         let selectedVideoFile = null;
         let selectedVideoDuration = null;
@@ -449,30 +449,44 @@
             });
         }
 
-        function uploadSingleChunk(url, blob, partNumber, uploadId, key) {
-            return new Promise((resolve, reject) => {
-                const xhr = new XMLHttpRequest();
-                xhr.open("PUT", url, true);
-                xhr.timeout = 3 * 60 * 1000;
-                xhr.setRequestHeader("X-Upload-Id", uploadId);
-                xhr.setRequestHeader("X-Part-Number", String(partNumber));
-                xhr.setRequestHeader("X-Object-Key", encodeURIComponent(key));
-                xhr.setRequestHeader("Content-Type", "application/octet-stream");
+        async function uploadSingleChunk(url, blob, partNumber, uploadId, key, retries = 3) {
+            for (let attempt = 1; attempt <= retries; attempt++) {
+                try {
+                    return await new Promise((resolve, reject) => {
+                        const xhr = new XMLHttpRequest();
+                        xhr.open("PUT", url, true);
+                        xhr.timeout = 3 * 60 * 1000;
+                        xhr.setRequestHeader("Content-Type", "application/octet-stream");
 
-                xhr.onload = () => {
-                    let data = {};
-                    try { data = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
-                    const etag = data.etag || data.ETag || xhr.getResponseHeader("ETag") || "";
-                    if (xhr.status >= 200 && xhr.status < 300 && etag) {
-                        resolve({ partNumber, etag: String(etag).replace(/^"+|"+$/g, "") });
-                    } else {
-                        reject(new Error(data.error || `فشل رفع الجزء ${partNumber} (HTTP ${xhr.status})`));
-                    }
-                };
-                xhr.ontimeout = () => reject(new Error(`انتهت مهلة رفع الجزء ${partNumber}.`));
-                xhr.onerror = () => reject(new Error(`تعذر الاتصال أثناء رفع الجزء ${partNumber}.`));
-                xhr.send(blob);
-            });
+                        xhr.onload = () => {
+                            let data = {};
+                            try { data = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+                            const etag = data.etag || data.ETag || xhr.getResponseHeader("ETag") || "";
+                            if (xhr.status >= 200 && xhr.status < 300 && etag) {
+                                resolve({ partNumber, etag: String(etag).replace(/^"+|"+$/g, "") });
+                            } else {
+                                const err = new Error(data.error || `فشل رفع الجزء ${partNumber} (HTTP ${xhr.status})`);
+                                err.retryable = xhr.status === 429 || xhr.status >= 500;
+                                reject(err);
+                            }
+                        };
+                        xhr.ontimeout = () => {
+                            const err = new Error(`انتهت مهلة رفع الجزء ${partNumber}.`);
+                            err.retryable = true;
+                            reject(err);
+                        };
+                        xhr.onerror = () => {
+                            const err = new Error(`تعذر الاتصال أثناء رفع الجزء ${partNumber}.`);
+                            err.retryable = true;
+                            reject(err);
+                        };
+                        xhr.send(blob);
+                    });
+                } catch (err) {
+                    if (attempt === retries || !err?.retryable) throw err;
+                    await new Promise((r) => setTimeout(r, attempt * 1500));
+                }
+            }
         }
 
         async function uploadMultipartToR2(file) {
