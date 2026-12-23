@@ -210,7 +210,6 @@
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        // استبدل النطاق الفرعي إذا كان مختلفاً في صفحة العامل flat-poetry-fc5c داخل Cloudflare
         const LARGE_VIDEO_UPLOAD_ENDPOINT = "https://flat-poetry-fc5c.mustasrnnnl15690553.workers.dev/upload";
         const R2_PUBLIC_BASE = "https://pub-3d64b393e9a04709938c28bfcd7e7959.r2.dev";
 
@@ -442,6 +441,8 @@
                 const xhr = new XMLHttpRequest();
                 xhr.open("POST", LARGE_VIDEO_UPLOAD_ENDPOINT, true);
                 xhr.timeout = 10 * 60 * 1000;
+                xhr.responseType = "text";
+                xhr.setRequestHeader("Accept", "application/json");
                 xhr.setRequestHeader("X-File-Name", encodeURIComponent(file.name || "video.mp4"));
 
                 const startedAt = Date.now();
@@ -452,6 +453,10 @@
                     setProgress(pct, `رفع لخادم R2 ${pct}% (${formatMB(e.loaded)} / ${formatMB(e.total)} • ${speed.toFixed(1)} MB/s)`);
                 };
 
+                xhr.upload.onload = () => {
+                    setProgress(90, "اكتمل الإرسال، بانتظار تأكيد خادم R2...");
+                };
+
                 xhr.onload = () => {
                     let data = {};
                     try { data = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
@@ -460,12 +465,16 @@
                         const finalUrl = data.url || `${R2_PUBLIC_BASE.replace(/\/+$/, "")}/${cleanKey}`;
                         resolve({ url: finalUrl, key: cleanKey || finalUrl });
                     } else {
-                        reject(new Error(data.error || `فشل رفع الفيديو الكبير (HTTP ${xhr.status}): ${xhr.responseText?.slice(0, 120) || "بدون تفاصيل"}`));
+                        reject(new Error(data.error || `فشل رفع الفيديو الكبير (HTTP ${xhr.status}): ${(xhr.responseText || "").slice(0, 140) || "بدون تفاصيل"}`));
                     }
                 };
 
                 xhr.ontimeout = () => reject(new Error("انتهت مهلة رفع الفيديو الكبير إلى R2."));
-                xhr.onerror = () => reject(new Error("تعذر الاتصال بخادم R2 (تحقق من رابط العامل flat-poetry-fc5c أو CORS)."));
+                xhr.onabort = () => reject(new Error("تم إلغاء رفع الفيديو إلى R2."));
+                xhr.onerror = () => {
+                    const origin = window.location.origin;
+                    reject(new Error(`تعذر الاتصال بخادم R2 (تحقق من رابط العامل flat-poetry-fc5c، أو CORS للأصل ${origin}، أو حدود حجم الطلب في Worker).`));
+                };
 
                 const formData = new FormData();
                 formData.append("file", file, file.name || "video.mp4");
