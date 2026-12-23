@@ -506,7 +506,7 @@
             const btn = document.getElementById("finalPublishBtn");
             btn.disabled = true; btn.style.background = "#ccc";
             document.getElementById("progressBarContainer").style.display = "block";
-            setProgress(5, `بدء الرفع (${formatMB(selectedVideoFile.size)})...`);
+            setProgress(0, `تهيئة الرفع (${formatMB(selectedVideoFile.size)})...`);
 
             try {
                 let uploadResult;
