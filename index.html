@@ -216,11 +216,64 @@
             fill: white;
         }
 
+        /* المستطيل الأبيض التوجيهي */
+        .cta-banner-wrap {
+            padding: 108px 100px 0 40px;
+            direction: rtl;
+        }
+        .cta-banner-card {
+            background: #ffffff;
+            border-radius: 18px;
+            padding: 18px 22px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.07);
+            border-right: 5px solid var(--accent-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .cta-banner-text {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            color: #222222;
+            line-height: 1.7;
+        }
+        .cta-banner-sub {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: #666666;
+            margin-top: 2px;
+        }
+        .cta-banner-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: var(--accent-color);
+            color: #ffffff;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 15px;
+            padding: 11px 22px;
+            border-radius: 999px;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            white-space: nowrap;
+        }
+        .cta-banner-btn:hover {
+            background: #e65c00;
+            transform: translateY(-1px);
+        }
+
         .video-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 25px;
-            padding: 120px 100px 40px 40px;
+            padding: 24px 100px 40px 40px;
             direction: rtl;
         }
 
@@ -354,7 +407,11 @@
             .profile-fixed-btn { width: 38px; height: 38px; }
             .profile-fixed-btn svg { width: 20px; height: 20px; }
             .search-box input { padding: 8px 36px 8px 12px; font-size: 13px; }
-            .video-grid { grid-template-columns: 1fr !important; padding: 80px 15px 40px 15px; gap: 20px; }
+            .cta-banner-wrap { padding: 80px 15px 0 15px; }
+            .cta-banner-card { padding: 14px 16px; }
+            .cta-banner-text { font-size: 14px; }
+            .cta-banner-btn { width: 100%; }
+            .video-grid { grid-template-columns: 1fr !important; padding: 18px 15px 40px 15px; gap: 20px; }
             .multi-lang-msg { grid-column: span 1; }
             .zozen-footer {
                 padding: 12px 16px calc(92px + env(safe-area-inset-bottom, 0px));
@@ -411,6 +468,19 @@
                     <path d="M294 84L138 282h104l-24 146 156-198H270l24-146z" fill="#ffffff"/>
                 </svg>
             </span>
+        </div>
+    </div>
+
+    <!-- المستطيل الأبيض التوجيهي -->
+    <div class="cta-banner-wrap">
+        <div class="cta-banner-card" id="accountBannerCard">
+            <p class="cta-banner-text" id="accountBannerText">
+                اضغط هنا لإنشاء حساب 👇🏻
+            </p>
+            <a href="aaaa.html" class="cta-banner-btn" id="accountBannerBtn">
+                <i class="fas fa-user-plus"></i>
+                <span>إنشاء حساب</span>
+            </a>
         </div>
     </div>
 
@@ -638,6 +708,22 @@
         function getBellTargetUrl() { return hasActiveAccount() ? 'bell2.html' : 'bell.html'; }
         function getCreateTargetUrl() { return hasActiveAccount() ? 'create2.html' : 'create.html'; }
 
+        function renderAccountBanner() {
+            const bannerText = document.getElementById('accountBannerText');
+            const bannerBtn = document.getElementById('accountBannerBtn');
+            if (!bannerText || !bannerBtn) return;
+
+            if (hasActiveAccount()) {
+                bannerText.innerHTML = 'تم تفعيل حسابك — سيأتي تفاعل عند النشر<span class="cta-banner-sub">ابدأ بنشر أول مقطع لك ليصل إلى المتابعين والبحث.</span>';
+                bannerBtn.setAttribute('href', 'create2.html');
+                bannerBtn.innerHTML = '<i class="fas fa-video"></i><span>انشاء فيديو</span>';
+            } else {
+                bannerText.innerHTML = 'اضغط هنا لإنشاء حساب 👇🏻<span class="cta-banner-sub">بعد إنشاء الحساب ستتمكن من النشر واستقبال التفاعل.</span>';
+                bannerBtn.setAttribute('href', 'aaaa.html');
+                bannerBtn.innerHTML = '<i class="fas fa-user-plus"></i><span>إنشاء حساب</span>';
+            }
+        }
+
         function syncProfileLinks() {
             const accountExists = hasActiveAccount();
             const profileTargetUrl = getProfileTargetUrl();
@@ -656,6 +742,7 @@
                 headerProfileLink.setAttribute('href', profileTargetUrl);
                 headerProfileLink.style.display = accountExists ? 'none' : 'inline-flex';
             }
+            renderAccountBanner();
         }
 
         function bindSidebarAccountNavigation() {
