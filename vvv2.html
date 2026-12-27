@@ -96,7 +96,7 @@
         .checkmark {
             width: 12px;
             height: 24px;
-            border: solid #fff; 
+            border: solid #fff;
             border-width: 0 4px 4px 0;
             transform: rotate(45deg);
             margin-top: -4px;
@@ -145,8 +145,8 @@
             if (videoData) {
                 videoElement.src = videoData;
                 videoElement.play().catch(err => console.log("تحتاج الشاشة تفاعل للتشغيل التلقائي"));
-                
-                // حفظ الفيديو تلقائياً لكي يتمكن TTTT2 من سحبه وقراءته
+
+                // حفظ الفيديو تلقائياً لكي يتمكن tttt2 من سحبه وقراءته
                 localStorage.setItem('vvv2AutoVideo', videoData);
             } else {
                 alert("لم يتم العثور على الفيديو. يرجى العودة للخلف وتسجيل فيديو جديد.");
@@ -158,7 +158,7 @@
         }
 
         function goToNextPage() {
-            window.location.href = 'TTTT2.html';
+            window.location.href = 'tttt2.html';
         }
     </script>
 </body>
