@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Shorts Zozen — زوزين</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        :root {
+            --bg-color: #F4EAE1;
+            --card-bg: #ffffff;
+            --accent-color: #ff6600;
+            --success-color: #22c55e;
+            --text-color: #1f2937;
+            --muted-color: #6b7280;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            min-height: 100dvh;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            position: fixed;
+            right: 0;
+            top: 0;
+            height: 100%;
+            width: 80px;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 30px;
+            z-index: 2000;
+            box-shadow: -2px 0 10px rgba(0, 0, 0, 0.08);
+        }
+
+        .sidebar a {
+            margin-bottom: 34px;
+            color: #ff8800;
+            font-size: 25px;
+            text-decoration: none;
+            transition: transform 0.2s, color 0.2s;
+        }
+        .sidebar a:hover { transform: scale(1.15); color: var(--accent-color); }
+
+        .header-top {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 80px;
+            height: 76px;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 0 22px;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .zozen-brand-top {
+            direction: ltr;
+            font-size: 24px;
+            font-weight: 800;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .zozen-brand-top .zo-part { color: var(--accent-color); }
+        .zozen-brand-top .zen-part { color: var(--success-color); }
+        .zozen-brand-top .ar-part {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-color);
+            margin-right: 8px;
+            direction: rtl;
+        }
+
+        .shorts-header-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #fff3eb;
+            color: var(--accent-color);
+            border: 1px solid rgba(255, 102, 0, 0.28);
+            padding: 7px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .back-home-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #f3f4f6;
+            color: #1f2937;
+            text-decoration: none;
+            padding: 9px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            transition: background 0.2s;
+        }
+        .back-home-btn:hover { background: #e5e7eb; }
+
+        .shorts-stage-wrap {
+            position: fixed;
+            top: 76px;
+            left: 0;
+            right: 80px;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            padding: 16px;
+        }
+
+        .shorts-viewport {
+            position: relative;
+            width: 100%;
+            max-width: 430px;
+            height: min(82dvh, 760px);
+            background: #111827;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.22);
+            touch-action: none;
+            user-select: none;
+        }
+
+        .shorts-track {
+            width: 100%;
+            height: 100%;
+            transform: translate3d(0, 0, 0);
+            transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+
+        .shorts-track.dragging { transition: none; }
+
+        .short-slide {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: #0b0f17;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .short-slide video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .short-poster-fallback {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.35;
+            pointer-events: none;
+        }
+
+        .short-gradient {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                to top,
+                rgba(0, 0, 0, 0.84) 0%,
+                rgba(0, 0, 0, 0.14) 48%,
+                rgba(0, 0, 0, 0.36) 100%
+            );
+            pointer-events: none;
+        }
+
+        .short-top-bar {
+            position: absolute;
+            top: 14px;
+            inset-inline: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .short-counter {
+            background: rgba(0, 0, 0, 0.58);
+            color: #fff;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 5px 11px;
+            border-radius: 999px;
+            direction: ltr;
+        }
+
+        .short-sound-btn {
+            pointer-events: auto;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.92);
+            color: #111827;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .short-info {
+            position: absolute;
+            bottom: 18px;
+            right: 16px;
+            left: 82px;
+            color: #ffffff;
+            z-index: 5;
+            text-align: right;
+        }
+
+        .creator-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+
+        .creator-name { font-size: 15px; font-weight: 800; }
+
+        .subscribe-btn {
+            border: none;
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            background: var(--accent-color);
+            color: #ffffff;
+            transition: transform 0.15s, background 0.2s;
+        }
+        .subscribe-btn.subscribed { background: var(--success-color); }
+
+        .short-title {
+            margin: 0 0 6px;
+            font-size: 16px;
+            font-weight: 700;
+            line-height: 1.45;
+        }
+
+        .short-sub-meta {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.82);
+        }
+
+        .short-actions {
+            position: absolute;
+            bottom: 22px;
+            left: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            z-index: 6;
+        }
+
+        .action-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .action-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.94);
+            color: #1f2937;
+            font-size: 19px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+            transition: transform 0.15s, background 0.2s, color 0.2s;
+        }
+        .action-btn:hover { transform: scale(1.06); }
+        .action-btn.liked { background: var(--accent-color); color: #ffffff; }
+
+        .action-count {
+            font-size: 12px;
+            font-weight: 800;
+            color: #ffffff;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+        }
+
+        .comments-sheet-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            z-index: 20;
+            display: none;
+            align-items: flex-end;
+        }
+        .comments-sheet-backdrop.open { display: flex; }
+
+        .comments-sheet {
+            width: 100%;
+            height: 74%;
+            background: #ffffff;
+            border-radius: 22px 22px 0 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25);
+        }
+
+        .comments-header {
+            padding: 14px 18px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-weight: 800;
+            font-size: 15px;
+        }
+
+        .comments-close-btn {
+            border: none;
+            background: #f3f4f6;
+            color: #111827;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .comments-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .comment-item {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+        .comment-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        .comment-author {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--accent-color);
+        }
+        .comment-delete-btn {
+            border: none;
+            background: #fee2e2;
+            color: #b91c1c;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 9px;
+            border-radius: 999px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .comment-delete-btn:hover:not(:disabled) {
+            background: #fecaca;
+        }
+        .comment-delete-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        .comment-body {
+            font-size: 14px;
+            color: #1f2937;
+            line-height: 1.5;
+            word-break: break-word;
+        }
+
+        .comments-error {
+            padding: 0 16px 8px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #dc2626;
+            min-height: 18px;
+        }
+
+        .comments-form {
+            display: flex;
+            gap: 8px;
+            padding: 12px 14px;
+            border-top: 1px solid #e5e7eb;
+            background: #ffffff;
+        }
+
+        .comments-form input {
+            flex: 1;
+            border: 1px solid #d1d5db;
+            border-radius: 999px;
+            padding: 10px 14px;
+            font-size: 14px;
+            outline: none;
+        }
+        .comments-form input:focus { border-color: var(--accent-color); }
+
+        .comments-form button {
+            border: none;
+            background: var(--accent-color);
+            color: #ffffff;
+            border-radius: 999px;
+            padding: 0 18px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .nav-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .nav-step-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: 1px solid #e5e7eb;
+            background: #ffffff;
+            color: #1f2937;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+        }
+        .nav-step-btn:hover {
+            background: var(--accent-color);
+            color: #ffffff;
+            border-color: var(--accent-color);
+        }
+
+        .empty-shorts-box {
+            background: #ffffff;
+            border-radius: 20px;
+            padding: 32px 24px;
+            text-align: center;
+            max-width: 380px;
+        }
+        .empty-shorts-box a {
+            display: inline-block;
+            margin-top: 14px;
+            background: var(--accent-color);
+            color: #fff;
+            text-decoration: none;
+            padding: 10px 20px;
+            border-radius: 999px;
+            font-weight: 700;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                top: auto; bottom: 0; right: 0; left: 0;
+                width: 100%; height: 62px;
+                flex-direction: row; justify-content: space-around;
+                padding-top: 0;
+            }
+            .sidebar a { margin-bottom: 0; font-size: 21px; }
+            .header-top { right: 0; height: 64px; padding: 0 12px; }
+            .zozen-brand-top { font-size: 20px; }
+            .shorts-stage-wrap { top: 64px; right: 0; bottom: 62px; padding: 8px; }
+            .shorts-viewport { max-width: none; height: 100%; border-radius: 16px; }
+            .nav-controls { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <a href="index.html" title="الرئيسية"><i class="fas fa-house"></i></a>
+        <a href="profile.html" title="البروفايل"><i class="fas fa-circle-user"></i></a>
+        <a href="bell.html" title="الإشعارات"><i class="fas fa-bell"></i></a>
+        <a href="tttt2.html" title="نشر شورت"><i class="fas fa-bolt"></i></a>
+    </div>
+
+    <div class="header-top">
+        <a href="index.html" class="zozen-brand-top">
+            <span class="zo-part">Zo</span><span class="zen-part">zen</span><span class="ar-part">زوزين</span>
+        </a>
+        <span class="shorts-header-pill">
+            <i class="fas fa-bolt"></i>
+            <span>Shorts Zozen</span>
+        </span>
+        <a href="index.html" class="back-home-btn">
+            <i class="fas fa-arrow-right"></i>
+            <span>الرئيسية</span>
+        </a>
+    </div>
+
+    <div class="shorts-stage-wrap">
+        <div class="shorts-viewport" id="shortsViewport">
+            <div class="shorts-track" id="shortsTrack"></div>
+
+            <div class="comments-sheet-backdrop" id="commentsBackdrop" aria-hidden="true">
+                <div class="comments-sheet" role="dialog" aria-label="التعليقات">
+                    <div class="comments-header">
+                        <span id="commentsTitle">التعليقات (0)</span>
+                        <button class="comments-close-btn" id="closeCommentsBtn" title="إغلاق">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="comments-list" id="commentsList"></div>
+                    <div class="comments-error" id="commentsError"></div>
+                    <form class="comments-form" id="commentForm">
+                        <input type="text" id="commentInput" placeholder="اكتب تعليقاً لائقاً..." maxlength="300" autocomplete="off">
+                        <button type="submit">نشر</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-controls" aria-label="التنقل بين الشورتس">
+            <button class="nav-step-btn" id="prevShortBtn" title="السابق"><i class="fas fa-chevron-up"></i></button>
+            <button class="nav-step-btn" id="nextShortBtn" title="التالي"><i class="fas fa-chevron-down"></i></button>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
+        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
+
+        const LIKES_KEY = "zozen_shorts_likes_v1";
+        const SUBS_KEY = "zozen_shorts_subs_v1";
+        const COMMENTS_LOCAL_KEY = "zozen_commints_shorts_v1";
+        const ACTOR_KEY_STORAGE = "zozen_comment_actor_key_v1";
+        const COMMENTS_TABLES = ["Commints_shorts", "commints_shorts"];
+
+        const BLOCKED_PATTERNS = [
+            /(ك\s*ا\s*ف\s*ر|ك\s*ف\s*ا\s*ر|م\s*ل\s*ح\s*د|ز\s*ن\s*د\s*ي\s*ق|ش\s*ر\s*ك|س\s*ب\s*[\s_]*ا\s*ل\s*ل\s*ه|ل\s*ع\s*ن\s*ة\s*[\s_]*ع\s*ل\s*ى\s*[\s_]*ا\s*ل\s*ل\s*ه)/i,
+            /(خ\s*ر\s*ة|خ\s*ر\s*ا|ز\s*ر\s*ب\s*ة|ز\s*ر\s*ب|ك\s*س|ط\s*ي\s*ز|ق\s*ح\s*ب\s*ة|ش\s*ر\s*م\s*و\s*ط|م\s*ت\s*ن\s*ا\s*ك|ع\s*ر\s*ص|ا\s*ب\s*ن\s*[\s_]*ا\s*ل\s*ك\s*ل\s*ب|ا\s*ب\s*ن\s*[\s_]*ا\s*ل\s*ح\s*ر\s*ا\s*م|ي\s*ل\s*ع\s*ن|ل\s*ع\s*ن\s*ة|ك\s*ل\s*ب|ح\s*م\s*ا\s*ر|ز\s*ب\s*ا\s*ل\s*ة|ت\s*ف\s*و|خ\s*و\s*ل|ع\s*ا\u0647\u0631|م\s*ن\s*ح\s*ط|ت\s*ا\s*ف\s*ه|ا\s*ن\s*ق\s*ل\s*ع|ط\s*ز)/i,
+            /\b(fuck|shit|bitch|asshole|bastard|dick|cunt|whore|slut|retard|motherfucker)\b/i
+        ];
+
+        let supabaseClient = null;
+        if (window.supabase) {
+            supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+
+        let shortsList = [];
+        let commentsByShort = {};
+        let activeCommentsTable = COMMENTS_TABLES[0];
+        let currentIndex = 0;
+        let isMuted = true;
+        let isAnimating = false;
+        let dragStartY = 0;
+        let dragDeltaY = 0;
+        let isDragging = false;
+        let wheelLock = false;
+
+        const trackEl = document.getElementById("shortsTrack");
+        const viewportEl = document.getElementById("shortsViewport");
+        const commentsBackdrop = document.getElementById("commentsBackdrop");
+        const commentsTitle = document.getElementById("commentsTitle");
+        const commentsListEl = document.getElementById("commentsList");
+        const commentsErrorEl = document.getElementById("commentsError");
+        const commentForm = document.getElementById("commentForm");
+        const commentInput = document.getElementById("commentInput");
+
+        const escapeHtml = (str = "") => String(str).replace(/[&<>"']/g, ch => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[ch]));
+
+        function normalizeForModeration(text) {
+            return String(text || "")
+                .replace(/[\u064B-\u065F\u0670]/g, "")
+                .replace(/[._\-*#@!]+/g, " ")
+                .replace(/(.)\1{2,}/g, "$1$1")
+                .replace(/\s+/g, " ")
+                .trim();
+        }
+
+        function validateCommentText(rawText) {
+            const cleaned = normalizeForModeration(rawText);
+            if (!cleaned) return { ok: false, reason: "اكتب تعليقاً أولاً." };
+            if (BLOCKED_PATTERNS.some(rx => rx.test(cleaned))) {
+                return {
+                    ok: false,
+                    reason: "يُمنع نشر السب أو الشتائم أو الكفر أو الألفاظ المسيئة."
+                };
+            }
+            return { ok: true, text: cleaned };
+        }
+
+        function getCurrentActorKey() {
+            const keys = ["currentUser", "zeno_current_user", "zeno_session_backup", "zozen_v2_profile"];
+            for (const k of keys) {
+                try {
+                    const raw = localStorage.getItem(k);
+                    if (!raw) continue;
+                    const parsed = JSON.parse(raw);
+                    const id = parsed?.id || parsed?.email || parsed?.username || parsed?.accountName;
+                    if (id) return String(id).trim();
+                } catch (_) {}
+            }
+            let anonKey = localStorage.getItem(ACTOR_KEY_STORAGE);
+            if (!anonKey) {
+                anonKey = `actor_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+                try { localStorage.setItem(ACTOR_KEY_STORAGE, anonKey); } catch (_) {}
+            }
+            return anonKey;
+        }
+
+        function getCurrentUserName() {
+            const keys = ["currentUser", "zeno_current_user", "zeno_session_backup", "zozen_v2_profile"];
+            for (const k of keys) {
+                try {
+                    const raw = localStorage.getItem(k);
+                    if (!raw) continue;
+                    const parsed = JSON.parse(raw);
+                    const name = parsed?.username || parsed?.accountName || parsed?.name || parsed?.email;
+                    if (name) return String(name);
+                } catch (_) {}
+            }
+            return "مستخدم زوزين";
+        }
+
+        function canDeleteComment(comment) {
+            if (!comment) return false;
+            const myActorKey = getCurrentActorKey();
+            const myName = getCurrentUserName();
+            if (comment.author_key && String(comment.author_key) === String(myActorKey)) {
+                return true;
+            }
+            return Boolean(comment.is_local_owner) && String(comment.author || "") === String(myName);
+        }
+
+        function readJsonMap(key) {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(key) || "{}");
+                return parsed && typeof parsed === "object" ? parsed : {};
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function writeJsonMap(key, obj) {
+            try {
+                localStorage.setItem(key, JSON.stringify(obj));
+            } catch (_) {}
+        }
+
+        function loadCandidateShorts() {
+            const collected = [];
+            const keys = ["zozen_shorts_queue", "all_published_videos", "publishedVideos"];
+
+            keys.forEach((k) => {
+                try {
+                    const arr = JSON.parse(localStorage.getItem(k) || "[]");
+                    if (Array.isArray(arr)) collected.push(...arr);
+                } catch (_) {}
+            });
+
+            try {
+                const homeSess = JSON.parse(localStorage.getItem("zozen_home_session") || "{}");
+                if (Array.isArray(homeSess.displayedVideos)) collected.push(...homeSess.displayedVideos);
+            } catch (_) {}
+
+            try {
+                const selected = JSON.parse(localStorage.getItem("selectedVideo") || "null");
+                if (selected && (selected.url || selected.video_url || selected.title)) collected.unshift(selected);
+            } catch (_) {}
+
+            const deduped = [];
+            const seen = new Set();
+            collected.forEach((item, idx) => {
+                const id = String(item?.id ?? item?.cloud_id ?? `${item?.title || "s"}_${idx}`);
+                if (seen.has(id)) return;
+                seen.add(id);
+                deduped.push({
+                    id,
+                    title: item?.title || "Short Zozen",
+                    author: item?.author || "Zozen Creator",
+                    url: item?.url || item?.video_url || "",
+                    thumbnail: item?.thumbnail || item?.thumbnail_url || item?.poster || "",
+                    likes: Number(item?.likes ?? 0) || 0,
+                    subscribers: Number(item?.subscribers ?? 0) || 0
+                });
+            });
+
+            const selectedId = localStorage.getItem("zozen_selected_short_id");
+            if (selectedId) {
+                const idx = deduped.findIndex(v => String(v.id) === String(selectedId));
+                if (idx > 0) {
+                    const [chosen] = deduped.splice(idx, 1);
+                    deduped.unshift(chosen);
+                }
+            }
+            return deduped;
+        }
+
+        async function fetchCloudShorts() {
+            if (!supabaseClient) return [];
+            const rows = [];
+            for (const table of ["zozen_videos", "videos"]) {
+                try {
+                    const { data, error } = await supabaseClient.from(table).select("*").limit(30);
+                    if (!error && Array.isArray(data)) {
+                        data.forEach((row, idx) => {
+                            rows.push({
+                                id: String(row.id ?? `${table}_${idx}`),
+                                title: row.title || "Short Zozen",
+                                author: row.author || "Zozen Creator",
+                                url: row.url || row.video_url || "",
+                                thumbnail: row.thumbnail || row.thumbnail_url || "",
+                                likes: Number(row.likes ?? 0) || 0,
+                                subscribers: Number(row.subscribers ?? 0) || 0
+                            });
+                        });
+                    }
+                } catch (_) {}
+            }
+            return rows;
+        }
+
+        async function loadCommentsFromCloud() {
+            commentsByShort = readJsonMap(COMMENTS_LOCAL_KEY);
+            if (!supabaseClient) return;
+
+            for (const tableName of COMMENTS_TABLES) {
+                try {
+                    const { data, error } = await supabaseClient
+                        .from(tableName)
+                        .select("*")
+                        .order("created_at", { ascending: false })
+                        .limit(200);
+
+                    if (!error && Array.isArray(data)) {
+                        activeCommentsTable = tableName;
+                        const grouped = { ...commentsByShort };
+                        data.forEach((row) => {
+                            const sid = String(row.short_id ?? "");
+                            if (!sid) return;
+                            const entry = {
+                                id: row.id ?? `${Date.now()}_${Math.random()}`,
+                                short_id: sid,
+                                author: row.author || "مستخدم زوزين",
+                                author_key: row.author_key || "",
+                                body: row.body || row.comment || "",
+                                created_at: row.created_at || new Date().toISOString(),
+                                is_cloud: true
+                            };
+                            grouped[sid] = grouped[sid] || [];
+                            const existingIdx = grouped[sid].findIndex(c => String(c.id) === String(entry.id));
+                            if (existingIdx >= 0) {
+                                grouped[sid][existingIdx] = {
+                                    ...grouped[sid][existingIdx],
+                                    ...entry,
+                                    author_key: entry.author_key || grouped[sid][existingIdx].author_key
+                                };
+                            } else {
+                                grouped[sid].unshift(entry);
+                            }
+                        });
+                        commentsByShort = grouped;
+                        writeJsonMap(COMMENTS_LOCAL_KEY, commentsByShort);
+                        return;
+                    }
+                } catch (_) {}
+            }
+        }
+
+        async function saveCommentToCloud(shortId, author, authorKey, body) {
+            const entry = {
+                id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                short_id: String(shortId),
+                author,
+                author_key: authorKey,
+                body,
+                created_at: new Date().toISOString(),
+                is_local_owner: true,
+                is_cloud: false
+            };
+
+            commentsByShort[shortId] = commentsByShort[shortId] || [];
+            commentsByShort[shortId].unshift(entry);
+            writeJsonMap(COMMENTS_LOCAL_KEY, commentsByShort);
+
+            if (supabaseClient) {
+                for (const tableName of [activeCommentsTable, ...COMMENTS_TABLES]) {
+                    try {
+                        const { data, error } = await supabaseClient
+                            .from(tableName)
+                            .insert([{ short_id: String(shortId), author, author_key: authorKey, body }])
+                            .select();
+                        if (!error) {
+                            activeCommentsTable = tableName;
+                            if (Array.isArray(data) && data[0]?.id) {
+                                entry.id = data[0].id;
+                                entry.is_cloud = true;
+                                writeJsonMap(COMMENTS_LOCAL_KEY, commentsByShort);
+                            }
+                            break;
+                        }
+                    } catch (_) {}
+                }
+            }
+        }
+
+        async function deleteOwnCommentFromCloud(shortId, commentId) {
+            const sid = String(shortId);
+            const list = commentsByShort[sid] || [];
+            const target = list.find(c => String(c.id) === String(commentId));
+            if (!target || !canDeleteComment(target)) {
+                return { ok: false, reason: "لا يمكنك حذف تعليقات الآخرين." };
+            }
+
+            const actorKey = getCurrentActorKey();
+            let deletedOnCloud = false;
+
+            if (supabaseClient && target.is_cloud !== false) {
+                for (const tableName of [activeCommentsTable, ...COMMENTS_TABLES]) {
+                    try {
+                        let query = supabaseClient
+                            .from(tableName)
+                            .delete()
+                            .eq("id", commentId)
+                            .select();
+
+                        if (target.author_key) {
+                            query = query.eq("author_key", target.author_key);
+                        }
+
+                        const { data, error } = await query;
+                        if (!error) {
+                            activeCommentsTable = tableName;
+                            deletedOnCloud = Array.isArray(data) && data.length > 0;
+                            if (deletedOnCloud || !target.author_key) {
+                                break;
+                            }
+                        }
+                    } catch (_) {}
+                }
+            }
+
+            if (target.is_cloud && !deletedOnCloud && actorKey) {
+                return {
+                    ok: false,
+                    reason: "تعذر حذف التعليق من السحابة. تأكد من تطابق صلاحية المالك في Supabase."
+                };
+            }
+
+            commentsByShort[sid] = list.filter(c => String(c.id) !== String(commentId));
+            writeJsonMap(COMMENTS_LOCAL_KEY, commentsByShort);
+            return { ok: true };
+        }
+
+        function getShortCommentsCount(shortId) {
+            return (commentsByShort[String(shortId)] || []).length;
+        }
+
+        function updateCommentCountersUI(shortId) {
+            const count = getShortCommentsCount(shortId);
+            const counterEl = trackEl.querySelector(`[data-comment-count="${shortId}"]`);
+            if (counterEl) counterEl.textContent = String(count);
+            if (shortsList[currentIndex] && String(shortsList[currentIndex].id) === String(shortId)) {
+                commentsTitle.textContent = `التعليقات (${count})`;
+            }
+        }
+
+        function renderCommentsModal(shortId) {
+            const list = commentsByShort[String(shortId)] || [];
+            commentsTitle.textContent = `التعليقات (${list.length})`;
+            commentsErrorEl.textContent = "";
+
+            if (!list.length) {
+                commentsListEl.innerHTML = `<div style="text-align:center;color:#6b7280;padding:24px 8px;font-size:13px;">لا توجد تعليقات بعد. كن أول من يعلق بأسلوب راقٍ.</div>`;
+                return;
+            }
+
+            commentsListEl.innerHTML = list.map(c => {
+                const ownerCanDelete = canDeleteComment(c);
+                return `
+                    <div class="comment-item">
+                        <div class="comment-top">
+                            <span class="comment-author">@${escapeHtml(c.author || "مستخدم زوزين")}</span>
+                            ${ownerCanDelete ? `
+                                <button class="comment-delete-btn" data-delete-comment-id="${escapeHtml(c.id)}" data-short-id="${escapeHtml(shortId)}" title="حذف تعليقي من السحابة">
+                                    <i class="fas fa-trash-alt"></i>
+                                    <span>حذف</span>
+                                </button>
+                            ` : ""}
+                        </div>
+                        <div class="comment-body">${escapeHtml(c.body || "")}</div>
+                    </div>
+                `;
+            }).join("");
+
+            commentsListEl.querySelectorAll("[data-delete-comment-id]").forEach(btn => {
+                btn.addEventListener("click", async () => {
+                    const commentId = btn.getAttribute("data-delete-comment-id");
+                    const sid = btn.getAttribute("data-short-id");
+                    btn.disabled = true;
+                    commentsErrorEl.textContent = "";
+
+                    const res = await deleteOwnCommentFromCloud(sid, commentId);
+                    if (!res.ok) {
+                        commentsErrorEl.textContent = res.reason;
+                        btn.disabled = false;
+                        return;
+                    }
+
+                    renderCommentsModal(sid);
+                    updateCommentCountersUI(sid);
+                });
+            });
+        }
+
+        function openCommentsModal(shortId) {
+            renderCommentsModal(shortId);
+            commentsBackdrop.classList.add("open");
+            commentsBackdrop.setAttribute("aria-hidden", "false");
+            commentInput.focus();
+        }
+
+        function closeCommentsModal() {
+            commentsBackdrop.classList.remove("open");
+            commentsBackdrop.setAttribute("aria-hidden", "true");
+            commentsErrorEl.textContent = "";
+        }
+
+        function renderSlides() {
+            if (!shortsList.length) {
+                viewportEl.innerHTML = `
+                    <div class="empty-shorts-box">
+                        <h3>لا توجد شورتس متاحة حالياً</h3>
+                        <p style="color:#6b7280;font-size:13px;">انشر مقطعاً قصيراً ليظهر هنا مع اللايكات والاشتراكات والتعليقات.</p>
+                        <a href="tttt2.html">نشر شورت</a>
+                    </div>
+                `;
+                return;
+            }
+
+            const likesMap = readJsonMap(LIKES_KEY);
+            const subsMap = readJsonMap(SUBS_KEY);
+
+            const slidesHtml = shortsList.map((item, i) => {
+                const isLiked = Boolean(likesMap[item.id]?.liked);
+                const likesCount = item.likes + (isLiked ? 1 : 0);
+                const isSub = Boolean(subsMap[item.author]);
+                const subsCount = item.subscribers + (isSub ? 1 : 0);
+                const commentsCount = getShortCommentsCount(item.id);
+
+                return `
+                    <section class="short-slide" data-index="${i}">
+                        ${item.thumbnail ? `<img class="short-poster-fallback" src="${escapeHtml(item.thumbnail)}" alt="">` : ""}
+                        <video
+                            src="${escapeHtml(item.url)}"
+                            poster="${escapeHtml(item.thumbnail)}"
+                            loop playsinline preload="metadata"
+                            ${isMuted ? "muted" : ""}
+                        ></video>
+                        <div class="short-gradient"></div>
+
+                        <div class="short-top-bar">
+                            <span class="short-counter">${i + 1} / ${shortsList.length}</span>
+                            <button class="short-sound-btn" data-sound-toggle title="الصوت">
+                                <i class="fas ${isMuted ? "fa-volume-mute" : "fa-volume-up"}"></i>
+                            </button>
+                        </div>
+
+                        <div class="short-info">
+                            <div class="creator-row">
+                                <span class="creator-name">@${escapeHtml(item.author)}</span>
+                                <button class="subscribe-btn ${isSub ? "subscribed" : ""}" data-sub-author="${escapeHtml(item.author)}">
+                                    ${isSub ? "مشترك ✓" : "اشتراك"} (${subsCount})
+                                </button>
+                            </div>
+                            <h3 class="short-title">${escapeHtml(item.title)}</h3>
+                            <div class="short-sub-meta">اسحب للأعلى أو الأسفل للانتقال إلى فيديو جديد</div>
+                        </div>
+
+                        <div class="short-actions">
+                            <div class="action-item">
+                                <button class="action-btn ${isLiked ? "liked" : ""}" data-like-id="${escapeHtml(item.id)}" title="إعجاب">
+                                    <i class="fas fa-heart"></i>
+                                </button>
+                                <span class="action-count" data-like-count="${escapeHtml(item.id)}">${likesCount}</span>
+                            </div>
+
+                            <div class="action-item">
+                                <button class="action-btn" data-comment-open="${escapeHtml(item.id)}" title="التعليقات">
+                                    <i class="fas fa-comment-dots"></i>
+                                </button>
+                                <span class="action-count" data-comment-count="${escapeHtml(item.id)}">${commentsCount}</span>
+                            </div>
+                        </div>
+                    </section>
+                `;
+            }).join("");
+
+            trackEl.innerHTML = slidesHtml;
+            bindSlideControls();
+            goToIndex(0, false);
+        }
+
+        function syncPlayback() {
+            trackEl.querySelectorAll(".short-slide").forEach((slide, idx) => {
+                const vid = slide.querySelector("video");
+                if (!vid) return;
+                vid.muted = isMuted;
+                if (idx === currentIndex) {
+                    if (vid.readyState === 0 && vid.src) vid.load();
+                    vid.play().catch(() => {});
+                } else {
+                    vid.pause();
+                }
+            });
+        }
+
+        function goToIndex(nextIdx, animate = true) {
+            if (!shortsList.length) return;
+            closeCommentsModal();
+            currentIndex = Math.max(0, Math.min(shortsList.length - 1, nextIdx));
+            isAnimating = animate;
+
+            trackEl.classList.remove("dragging");
+            trackEl.style.transition = animate ? "transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)" : "none";
+            trackEl.style.transform = `translate3d(0, ${-currentIndex * 100}%, 0)`;
+
+            syncPlayback();
+            setTimeout(() => { isAnimating = false; }, animate ? 360 : 40);
+        }
+
+        function bindSlideControls() {
+            trackEl.querySelectorAll("[data-like-id]").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    const id = btn.getAttribute("data-like-id");
+                    const map = readJsonMap(LIKES_KEY);
+                    const nextLiked = !Boolean(map[id]?.liked);
+                    map[id] = { liked: nextLiked };
+                    writeJsonMap(LIKES_KEY, map);
+
+                    const item = shortsList.find(s => String(s.id) === String(id));
+                    const count = (item?.likes || 0) + (nextLiked ? 1 : 0);
+                    btn.classList.toggle("liked", nextLiked);
+                    const counter = trackEl.querySelector(`[data-like-count="${id}"]`);
+                    if (counter) counter.textContent = String(count);
+                });
+            });
+
+            trackEl.querySelectorAll("[data-comment-open]").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    const shortId = btn.getAttribute("data-comment-open");
+                    openCommentsModal(shortId);
+                });
+            });
+
+            trackEl.querySelectorAll("[data-sub-author]").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    const author = btn.getAttribute("data-sub-author");
+                    const map = readJsonMap(SUBS_KEY);
+                    const nextSub = !Boolean(map[author]);
+                    map[author] = nextSub;
+                    writeJsonMap(SUBS_KEY, map);
+
+                    const item = shortsList.find(s => s.author === author);
+                    const count = (item?.subscribers || 0) + (nextSub ? 1 : 0);
+                    btn.classList.toggle("subscribed", nextSub);
+                    btn.textContent = `${nextSub ? "مشترك ✓" : "اشتراك"} (${count})`;
+                });
+            });
+
+            trackEl.querySelectorAll("[data-sound-toggle]").forEach(btn => {
+                btn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    isMuted = !isMuted;
+                    syncPlayback();
+                    trackEl.querySelectorAll("[data-sound-toggle] i").forEach(icon => {
+                        icon.className = `fas ${isMuted ? "fa-volume-mute" : "fa-volume-up"}`;
+                    });
+                });
+            });
+        }
+
+        commentForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const currentShort = shortsList[currentIndex];
+            if (!currentShort) return;
+
+            const check = validateCommentText(commentInput.value);
+            if (!check.ok) {
+                commentsErrorEl.textContent = check.reason;
+                return;
+            }
+
+            commentsErrorEl.textContent = "";
+            const author = getCurrentUserName();
+            const actorKey = getCurrentActorKey();
+            await saveCommentToCloud(currentShort.id, author, actorKey, check.text);
+
+            commentInput.value = "";
+            renderCommentsModal(currentShort.id);
+            updateCommentCountersUI(currentShort.id);
+        });
+
+        document.getElementById("closeCommentsBtn").addEventListener("click", closeCommentsModal);
+        commentsBackdrop.addEventListener("click", (e) => {
+            if (e.target === commentsBackdrop) closeCommentsModal();
+        });
+
+        viewportEl.addEventListener("pointerdown", (e) => {
+            if (commentsBackdrop.classList.contains("open")) return;
+            if (e.target.closest("button")) return;
+            if (isAnimating || !shortsList.length) return;
+            isDragging = true;
+            dragStartY = e.clientY;
+            dragDeltaY = 0;
+            trackEl.classList.add("dragging");
+            viewportEl.setPointerCapture(e.pointerId);
+        });
+
+        viewportEl.addEventListener("pointermove", (e) => {
+            if (!isDragging) return;
+            dragDeltaY = e.clientY - dragStartY;
+            const h = viewportEl.clientHeight || 1;
+            trackEl.style.transform = `translate3d(0, ${-currentIndex * h + dragDeltaY}px, 0)`;
+        });
+
+        function finishDrag() {
+            if (!isDragging) return;
+            isDragging = false;
+            const threshold = 85;
+            if (dragDeltaY < -threshold && currentIndex < shortsList.length - 1) {
+                goToIndex(currentIndex + 1, true);
+            } else if (dragDeltaY > threshold && currentIndex > 0) {
+                goToIndex(currentIndex - 1, true);
+            } else {
+                goToIndex(currentIndex, true);
+            }
+            dragDeltaY = 0;
+        }
+
+        viewportEl.addEventListener("pointerup", finishDrag);
+        viewportEl.addEventListener("pointercancel", finishDrag);
+
+        viewportEl.addEventListener("wheel", (e) => {
+            if (commentsBackdrop.classList.contains("open")) return;
+            e.preventDefault();
+            if (wheelLock || isAnimating || !shortsList.length) return;
+            if (Math.abs(e.deltaY) < 35) return;
+            wheelLock = true;
+            goToIndex(e.deltaY > 0 ? currentIndex + 1 : currentIndex - 1, true);
+            setTimeout(() => { wheelLock = false; }, 420);
+        }, { passive: false });
+
+        window.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") return closeCommentsModal();
+            if (commentsBackdrop.classList.contains("open")) return;
+            if (e.key === "ArrowDown") goToIndex(currentIndex + 1, true);
+            if (e.key === "ArrowUp") goToIndex(currentIndex - 1, true);
+        });
+
+        document.getElementById("prevShortBtn").addEventListener("click", () => goToIndex(currentIndex - 1, true));
+        document.getElementById("nextShortBtn").addEventListener("click", () => goToIndex(currentIndex + 1, true));
+
+        window.addEventListener("DOMContentLoaded", async () => {
+            shortsList = loadCandidateShorts();
+            await loadCommentsFromCloud();
+            renderSlides();
+
+            const cloudShorts = await fetchCloudShorts();
+            if (cloudShorts.length) {
+                const existingIds = new Set(shortsList.map(s => String(s.id)));
+                cloudShorts.forEach(cs => {
+                    if (!existingIds.has(String(cs.id))) shortsList.push(cs);
+                });
+                renderSlides();
+            }
+        });
+    </script>
+</body>
+</html>
