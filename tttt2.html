@@ -3,15 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نشر الفيديو - TTTT2</title>
+    <title>نشر الفيديو - Zozen Studio</title>
     <style>
+        :root {
+            --bg-color: #F4EAE1;
+            --card-bg: #ffffff;
+            --accent-color: #ff6600;
+            --text-color: #1f2937;
+            --muted-color: #6b7280;
+            --border-color: #e5e7eb;
+        }
         * {
             box-sizing: border-box;
         }
         body {
-            background-color: #121212;
-            color: white;
-            font-family: system-ui, -apple-system, Arial, sans-serif;
+            background-color: #ffffff;
+            color: var(--text-color);
+            font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -21,25 +29,29 @@
             padding: 16px;
         }
         .box {
-            background: #1e1e1e;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
             padding: 24px;
-            border-radius: 12px;
+            border-radius: 16px;
             width: 100%;
-            max-width: 380px;
+            max-width: 400px;
             display: flex;
             flex-direction: column;
-            gap: 16px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            gap: 14px;
+            box-shadow: 0 10px 30px rgba(17, 24, 39, 0.07);
         }
         h3 {
             margin: 0;
-            font-size: 15px;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-color);
         }
         .preview-box {
             width: 100%;
-            height: 220px;
-            background: #252525;
-            border-radius: 8px;
+            height: 215px;
+            background: #f9fafb;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
             overflow: hidden;
             display: flex;
             justify-content: center;
@@ -50,41 +62,57 @@
             height: 100%;
             object-fit: cover;
         }
-        input, select {
-            width: 100%;
-            padding: 12px;
-            background: #2a2a2a;
-            border: 1px solid #444;
-            color: white;
-            border-radius: 6px;
-            outline: none;
-            font-size: 14px;
-        }
-        .policy-box {
+        .thumb-preview-row {
             display: flex;
-            align-items: flex-start;
-            gap: 8px;
+            align-items: center;
+            gap: 12px;
+            background: #f9fafb;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 10px;
+        }
+        .thumb-preview-row img {
+            width: 96px;
+            height: 54px;
+            object-fit: cover;
+            border-radius: 8px;
+            background: #e5e7eb;
+            flex-shrink: 0;
+        }
+        .thumb-meta {
             font-size: 12px;
-            color: #d4d4d8;
+            color: var(--muted-color);
             line-height: 1.5;
         }
-        .policy-box input[type="checkbox"] {
-            width: auto;
-            margin-top: 3px;
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 14px;
+            background: #ffffff;
+            border: 1px solid #d1d5db;
+            color: var(--text-color);
+            border-radius: 10px;
+            outline: none;
+            font-size: 14px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        input[type="text"]:focus {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px rgba(255, 102, 0, 0.14);
         }
         button {
-            background: #ff6600;
-            color: white;
+            background: var(--accent-color);
+            color: #ffffff;
             border: none;
             padding: 14px;
-            border-radius: 6px;
+            border-radius: 12px;
             font-size: 16px;
-            font-weight: bold;
+            font-weight: 700;
             cursor: pointer;
-            transition: 0.2s;
+            transition: transform 0.15s, background-color 0.2s, opacity 0.2s;
         }
         button:hover:not(:disabled) {
-            opacity: 0.92;
+            background: #ea580c;
+            transform: translateY(-1px);
         }
         button:disabled {
             opacity: 0.55;
@@ -92,64 +120,134 @@
         }
         .status {
             font-size: 13px;
-            min-height: 18px;
-            color: #a1a1aa;
+            min-height: 20px;
+            color: var(--muted-color);
+            text-align: center;
         }
-        .status.ok { color: #22c55e; }
-        .status.err { color: #ef4444; }
+        .status.ok { color: #16a34a; font-weight: 600; }
+        .status.err { color: #dc2626; font-weight: 600; }
     </style>
 </head>
 <body>
 
 <div class="box">
-    <h3>معاينة الفيديو القادم من vvv2:</h3>
+    <h3>معاينة الفيديو</h3>
     <div class="preview-box">
-        <video id="autoPreview" controls muted playsinline></video>
+        <video id="autoPreview" controls muted playsinline crossorigin="anonymous"></video>
     </div>
 
-    <h3>اكتب العنوان:</h3>
-    <input type="text" id="vTitle" placeholder="عنوان الفيديو...">
+    <h3>الصورة المصغرة التلقائية</h3>
+    <div class="thumb-preview-row">
+        <img id="thumbPreview" alt="صورة مصغرة">
+        <div class="thumb-meta" id="thumbStatus">جاري تجهيز الصورة المصغرة من الفيديو...</div>
+    </div>
 
-    <h3>وجهة النشر:</h3>
-    <select id="publishTarget">
-        <option value="r2">Cloudflare R2 (الرفع المباشر عبر Worker)</option>
-        <option value="cloud">السحابة (Supabase Database)</option>
-    </select>
+    <h3>عنوان الفيديو</h3>
+    <input type="text" id="vTitle" placeholder="اكتب عنوان الفيديو...">
 
-    <label class="policy-box">
-        <input type="checkbox" id="noMusicCheck" checked>
-        <span>أؤكد أن الفيديو خالٍ من الموسيقى والأغاني وفق سياسة Zozen Studio.</span>
-    </label>
-
-    <button id="publishBtn" onclick="publish()">نشر إلى index و inndex</button>
+    <button id="publishBtn" onclick="publish()">نشر</button>
     <div id="statusMsg" class="status" role="status"></div>
 </div>
 
 <script>
-    // إعدادات Cloudflare R2 (عبر Worker) و Supabase
-    const R2_UPLOAD_ENDPOINT = "https://flat-poetry-fc5c.workers.dev/upload";
     const SUPABASE_REST_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co/rest/v1/";
+    const SUPABASE_STORAGE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co/storage/v1/object";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
-    const VIDEOS_TABLE = "zozen_videos";
+
+    const PRIMARY_TABLE = "zozen_videos";
+    const FALLBACK_TABLE = "videos";
+    const THUMB_BUCKET = "thumbnails";
 
     let videoData = "";
+    let thumbnailDataUrl = "";
+    let videoDurationSec = 0;
+
     const publishBtn = document.getElementById("publishBtn");
     const statusMsg = document.getElementById("statusMsg");
+    const thumbPreview = document.getElementById("thumbPreview");
+    const thumbStatus = document.getElementById("thumbStatus");
 
     function setStatus(msg, type = "") {
         statusMsg.textContent = msg;
         statusMsg.className = "status" + (type ? " " + type : "");
     }
 
+    function getCurrentAuthor() {
+        const keys = ["currentUser", "zeno_current_user", "zeno_session_backup", "zozen_v2_profile"];
+        for (const key of keys) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) continue;
+                const parsed = JSON.parse(raw);
+                const name = parsed?.username || parsed?.accountName || parsed?.name || parsed?.email;
+                if (name) return String(name);
+            } catch (_) {}
+        }
+        return "Zozen Creator";
+    }
+
+    function captureThumbnailFromVideo(videoEl) {
+        return new Promise((resolve) => {
+            try {
+                const canvas = document.createElement("canvas");
+                const targetW = 640;
+                const ratio = (videoEl.videoWidth && videoEl.videoHeight)
+                    ? (videoEl.videoHeight / videoEl.videoWidth)
+                    : (9 / 16);
+                canvas.width = targetW;
+                canvas.height = Math.max(180, Math.round(targetW * ratio));
+
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+                const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+                resolve(dataUrl);
+            } catch (_) {
+                resolve("");
+            }
+        });
+    }
+
+    async function prepareVideoAndThumbnail(src) {
+        const previewVideo = document.getElementById("autoPreview");
+        if (!src) {
+            thumbStatus.textContent = "لا يوجد فيديو متاح لتوليد صورة مصغرة.";
+            setStatus("لا يوجد فيديو جاهز للنشر.", "err");
+            return;
+        }
+
+        previewVideo.src = src;
+        previewVideo.currentTime = 0.2;
+
+        previewVideo.addEventListener("loadedmetadata", () => {
+            if (Number.isFinite(previewVideo.duration) && previewVideo.duration > 0) {
+                videoDurationSec = Math.round(previewVideo.duration);
+            }
+        });
+
+        previewVideo.addEventListener("seeked", async () => {
+            const shot = await captureThumbnailFromVideo(previewVideo);
+            if (shot) {
+                thumbnailDataUrl = shot;
+                thumbPreview.src = shot;
+                thumbStatus.textContent = "تم تجهيز الصورة المصغرة تلقائياً.";
+            }
+        }, { once: true });
+
+        previewVideo.addEventListener("loadeddata", async () => {
+            if (!thumbnailDataUrl) {
+                const shot = await captureThumbnailFromVideo(previewVideo);
+                if (shot) {
+                    thumbnailDataUrl = shot;
+                    thumbPreview.src = shot;
+                    thumbStatus.textContent = "تم تجهيز الصورة المصغرة تلقائياً.";
+                }
+            }
+        }, { once: true });
+    }
+
     window.addEventListener("DOMContentLoaded", () => {
         videoData = localStorage.getItem("vvv2AutoVideo") || sessionStorage.getItem("recordedVideoData") || "";
-        const previewVideo = document.getElementById("autoPreview");
-
-        if (videoData) {
-            previewVideo.src = videoData;
-        } else {
-            setStatus("لا يوجد فيديو جاهز. ارجع إلى vvv2.html أولاً.", "err");
-        }
+        prepareVideoAndThumbnail(videoData);
     });
 
     async function dataUrlToBlob(dataUrl) {
@@ -157,29 +255,36 @@
         return await res.blob();
     }
 
-    async function uploadToR2(title, blob) {
-        const formData = new FormData();
-        const ext = (blob.type && blob.type.includes("mp4")) ? "mp4" : "webm";
-        formData.append("file", blob, `short_${Date.now()}.${ext}`);
-        formData.append("title", title);
-        formData.append("type", "short");
+    async function uploadThumbnailToSupabase(thumbDataUrl) {
+        if (!thumbDataUrl) return "";
+        try {
+            const blob = await dataUrlToBlob(thumbDataUrl);
+            const fileName = `thumb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+            const uploadUrl = `${SUPABASE_STORAGE_URL}/${THUMB_BUCKET}/${fileName}`;
 
-        const res = await fetch(R2_UPLOAD_ENDPOINT, {
-            method: "POST",
-            body: formData
-        });
+            const res = await fetch(uploadUrl, {
+                method: "POST",
+                headers: {
+                    "apikey": SUPABASE_ANON_KEY,
+                    "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+                    "Content-Type": "image/jpeg",
+                    "x-upsert": "true"
+                },
+                body: blob
+            });
 
-        if (!res.ok) {
-            const errText = await res.text();
-            throw new Error(errText || `فشل الرفع إلى R2 (${res.status})`);
+            if (!res.ok) {
+                return thumbDataUrl;
+            }
+
+            return `${SUPABASE_STORAGE_URL}/public/${THUMB_BUCKET}/${fileName}`;
+        } catch (_) {
+            return thumbDataUrl;
         }
-
-        const data = await res.json();
-        return data.url || data.publicUrl || data.key || "";
     }
 
-    async function saveToCloudSupabase(payload) {
-        const endpoint = `${SUPABASE_REST_URL.replace(/\/+$/, "")}/${VIDEOS_TABLE}`;
+    async function insertIntoSupabaseTable(tableName, payload) {
+        const endpoint = `${SUPABASE_REST_URL.replace(/\/+$/, "")}/${tableName}`;
         const res = await fetch(endpoint, {
             method: "POST",
             headers: {
@@ -193,23 +298,47 @@
 
         if (!res.ok) {
             const errText = await res.text();
-            throw new Error(errText || `فشل الحفظ في السحابة (${res.status})`);
+            throw new Error(errText || `فشل الحفظ في ${tableName} (${res.status})`);
         }
 
         const rows = await res.json();
         return rows?.[0]?.id || null;
     }
 
-    function saveLocalRecord(record) {
-        const posts = JSON.parse(localStorage.getItem("publishedVideos")) || [];
-        posts.unshift(record);
-        localStorage.setItem("publishedVideos", JSON.stringify(posts));
+    async function saveToSupabase(payload) {
+        try {
+            return await insertIntoSupabaseTable(PRIMARY_TABLE, payload);
+        } catch (_) {
+            const fallbackPayload = {
+                title: payload.title,
+                author: payload.author,
+                url: payload.video_url,
+                video_url: payload.video_url,
+                thumbnail: payload.thumbnail_url,
+                duration: payload.duration,
+                views: 0,
+                ignores: 0,
+                is_buried: false
+            };
+            return await insertIntoSupabaseTable(FALLBACK_TABLE, fallbackPayload);
+        }
+    }
+
+    function saveForIndex(record) {
+        const keys = ["all_published_videos", "publishedVideos"];
+        keys.forEach((key) => {
+            try {
+                const list = JSON.parse(localStorage.getItem(key) || "[]");
+                const arr = Array.isArray(list) ? list : [];
+                arr.unshift(record);
+                localStorage.setItem(key, JSON.stringify(arr.slice(0, 100)));
+            } catch (_) {}
+        });
     }
 
     async function publish() {
         const title = document.getElementById("vTitle").value.trim();
-        const target = document.getElementById("publishTarget").value;
-        const noMusic = document.getElementById("noMusicCheck").checked;
+        const previewVideo = document.getElementById("autoPreview");
 
         if (!title) {
             setStatus("الرجاء كتابة العنوان أولاً.", "err");
@@ -219,47 +348,47 @@
             setStatus("لا يوجد فيديو مرفق.", "err");
             return;
         }
-        if (!noMusic) {
-            setStatus("يجب تأكيد خلو الفيديو من الموسيقى والأغاني.", "err");
-            return;
-        }
 
         publishBtn.disabled = true;
 
         try {
-            let finalUrl = videoData;
-            let cloudId = null;
-
-            if (target === "r2") {
-                setStatus("جاري الرفع إلى Cloudflare R2...");
-                const blob = await dataUrlToBlob(videoData);
-                const uploadedUrl = await uploadToR2(title, blob);
-                if (!uploadedUrl) {
-                    throw new Error("لم يُرجع R2 رابط الفيديو.");
-                }
-                finalUrl = uploadedUrl;
-            } else {
-                setStatus("جاري الحفظ في السحابة (Supabase)...");
-                cloudId = await saveToCloudSupabase({
-                    title,
-                    post_type: "short",
-                    video_url: videoData,
-                    storage_target: "cloud",
-                    audio_policy_verified: true
-                });
+            setStatus("جاري تجهيز ورفع الصورة المصغرة...");
+            if (!thumbnailDataUrl && previewVideo.readyState >= 2) {
+                thumbnailDataUrl = await captureThumbnailFromVideo(previewVideo);
             }
+            const thumbnailUrl = await uploadThumbnailToSupabase(thumbnailDataUrl);
+            const author = getCurrentAuthor();
 
-            saveLocalRecord({
+            setStatus("جاري الحفظ في خوادم Supabase...");
+            const cloudId = await saveToSupabase({
                 title,
-                url: finalUrl,
-                storage: target,
-                cloud_id: cloudId,
+                author,
                 post_type: "short",
+                video_url: videoData,
+                thumbnail_url: thumbnailUrl,
+                duration: videoDurationSec || 1,
+                storage_target: "supabase",
                 created_at: new Date().toISOString()
             });
 
+            const record = {
+                id: cloudId || `vid_${Date.now()}`,
+                title,
+                author,
+                url: videoData,
+                video_url: videoData,
+                thumbnail: thumbnailUrl,
+                poster: thumbnailUrl,
+                duration: videoDurationSec || 1,
+                cloud_id: cloudId,
+                storage: "supabase",
+                created_at: new Date().toISOString()
+            };
+
+            saveForIndex(record);
+
             setStatus("تم النشر بنجاح، جاري التحويل...", "ok");
-            window.location.href = "inndex.html";
+            window.location.href = "index.html";
         } catch (err) {
             setStatus(`تعذر النشر: ${err.message}`, "err");
             publishBtn.disabled = false;
