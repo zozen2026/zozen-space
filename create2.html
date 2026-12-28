@@ -149,7 +149,7 @@
 
             <div class="duration-notice">
                 <i class="fas fa-bolt"></i>
-                <strong>نشر تلقائي حتى 40 دقيقة:</strong> جميع الفيديوهات تُرفع مباشرة إلى <strong>Cloudflare R2</strong> ويُحفظ فهرسها عبر العامل بدون Supabase.
+                <strong>نشر تلقائي حتى 40 دقيقة:</strong> جميع الفيديوهات تُرفع مباشرة إلى <strong>Cloudflare R2</strong> وتُرسل إلى فهرس <strong>index.html</strong> عبر العامل بدون Supabase.
             </div>
 
             <div id="permissionButtons" class="permission-buttons">
@@ -210,6 +210,9 @@
         const VIDEOS_INDEX_ENDPOINT = `${WORKER_BASE_URL}/videos`;
         const R2_PUBLIC_BASE = "https://pub-3d64b393e9a04709938c28bfcd7e7959.r2.dev";
         const R2_PREFIX = "Zoozen";
+
+        const INDEX_CACHE_KEY = "zozen_r2_videos_cache";
+        const VIDEOS_CHANNEL_NAME = "zozen_videos_channel";
 
         const MAX_VIDEO_DURATION_SECONDS = 2400; // 40 دقيقة
         const MULTIPART_CHUNK_BYTES = 6 * 1024 * 1024; // 6 MB لكل جزء
@@ -357,7 +360,7 @@
             document.getElementById("sizeInfoPreview").textContent = `حجم الملف: ${formatMB(selectedVideoFile.size)}`;
 
             publishBtn.disabled = false;
-            setBoxMessage("resolutionInfoPreview", "سيتم رفع الفيديو إلى R2 وحفظ فهرسه عبر العامل.");
+            setBoxMessage("resolutionInfoPreview", "سيتم رفع الفيديو إلى R2 وتحديث فهرس index.html عبر العامل.");
 
             player.style.display = "block";
             if (previewObjectUrl) { try { URL.revokeObjectURL(previewObjectUrl); } catch (_) {} }
@@ -388,6 +391,25 @@
                 } catch (_) {}
             }
             return localStorage.getItem("user_email") || "User";
+        }
+
+        function syncVideoToIndexCache(record) {
+            if (!record || !record.url) return;
+            try {
+                const existing = JSON.parse(localStorage.getItem(INDEX_CACHE_KEY) || "[]");
+                const list = Array.isArray(existing) ? existing : [];
+                const filtered = list.filter((item) => item && item.url !== record.url && item.id !== record.id);
+                const next = [record, ...filtered].slice(0, 500);
+                localStorage.setItem(INDEX_CACHE_KEY, JSON.stringify(next));
+            } catch (_) {}
+
+            try {
+                if (typeof BroadcastChannel !== "undefined") {
+                    const channel = new BroadcastChannel(VIDEOS_CHANNEL_NAME);
+                    channel.postMessage({ type: "VIDEO_PUBLISHED", item: record });
+                    channel.close();
+                }
+            } catch (_) {}
         }
 
         async function uploadSingleChunk(url, blob, partNumber, retries = 3) {
@@ -567,29 +589,38 @@
                 const uploadResult = await uploadToExternalStorage(selectedVideoFile);
                 const videoUrl = uploadResult.url;
 
-                setProgress(94, "جاري حفظ الفهرس في R2...");
+                setProgress(94, "جاري إرسال الفيديو إلى فهرس index.html...");
                 const currentUser = resolvePublisherName();
+                const payload = {
+                    title,
+                    url: videoUrl,
+                    video_url: videoUrl,
+                    author: currentUser,
+                    username: currentUser,
+                    storage_provider: "r2",
+                    storage_key: uploadResult.key,
+                    height: selectedVideoDimensions.height || null,
+                    duration: verifiedDuration ? Math.round(verifiedDuration) : null
+                };
+
                 const metaRes = await fetch(VIDEOS_INDEX_ENDPOINT, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        title,
-                        url: videoUrl,
-                        video_url: videoUrl,
-                        author: currentUser,
-                        username: currentUser,
-                        storage_provider: "r2",
-                        storage_key: uploadResult.key,
-                        height: selectedVideoDimensions.height || null,
-                        duration: verifiedDuration ? Math.round(verifiedDuration) : null
-                    })
+                    body: JSON.stringify(payload)
                 });
                 const metaData = await metaRes.json().catch(() => ({}));
                 if (!metaRes.ok || metaData.ok === false) {
                     throw new Error(metaData.error || `فشل حفظ سجل الفيديو في العامل (HTTP ${metaRes.status})`);
                 }
 
-                setProgress(100, "تم النشر بنجاح!");
+                const savedRecord = metaData.item || {
+                    ...payload,
+                    id: String(Date.now()),
+                    created_at: new Date().toISOString()
+                };
+                syncVideoToIndexCache(savedRecord);
+
+                setProgress(100, "تم النشر وإرسال الفيديو إلى index.html!");
                 setTimeout(() => { window.location.href = "index.html"; }, 400);
             } catch (err) {
                 setBoxMessage("durationErrorPreview", err?.message || "تعذر رفع الفيديو.");
