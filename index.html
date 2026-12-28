@@ -60,7 +60,7 @@
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
-    <!-- Supabase Library -->
+    <!-- Supabase Library (اختياري للمصادقة فقط) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
@@ -216,7 +216,6 @@
             fill: white;
         }
 
-        /* المستطيل الأبيض التوجيهي */
         .cta-banner-wrap {
             padding: 108px 100px 0 40px;
             direction: rtl;
@@ -269,7 +268,6 @@
             transform: translateY(-1px);
         }
 
-        /* خط مستقيم مستقل لـ Shorts Zozen */
         .shorts-section-wrap {
             padding: 22px 100px 4px 40px;
             direction: rtl;
@@ -541,7 +539,6 @@
         .lang-ar { direction: rtl; color: #555; }
         .lang-ru { direction: ltr; color: #666; }
 
-        /* Footer & Transparent Watermark */
         .zozen-footer {
             opacity: 0.65;
             text-align: center;
@@ -707,6 +704,9 @@
     <script>
         const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
+        const WORKER_VIDEOS_URL = "https://flat-poetry-fc5c.mustasrnnnl15690553.workers.dev/videos";
+        const R2_INDEX_CACHE_KEY = "zozen_r2_videos_cache";
+        const VIDEOS_CHANNEL_NAME = "zozen_videos_channel";
         const SESSION_STORAGE_KEY = "zozen_home_session";
         const VISUAL_VAULT_DB = "ZozenVideoVault_v1";
         const VISUAL_VAULT_STORE = "visual_media";
@@ -731,14 +731,13 @@
         const isSafeMediaUrl = (url = '') => /^(https?:\/\/|blob:|data:video\/|data:image\/|\.{0,2}\/)/i.test(String(url).trim());
 
         function resolveVideoRef(row) {
-            return row?.media_ref || row?.mediaRef || row?.local_id || "";
+            return row?.media_ref || row?.mediaRef || row?.local_id || row?.storage_key || "";
         }
 
         function isShortPost(post) {
             if (!post) return false;
             const type = String(post.post_type || post.type || '').toLowerCase();
             if (type === 'short' || type === 'shorts') return true;
-            if (String(post.storage || post.storage_target || '').toLowerCase() === 'supabase' && type === 'short') return true;
             const dur = Number(post.duration);
             if (Number.isFinite(dur) && dur > 0 && dur <= 75) return true;
             return false;
@@ -1006,6 +1005,36 @@
             return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
         }
 
+        function selectVideo(index, videoId) {
+            if (isSelectingVideo) return;
+            isSelectingVideo = true;
+            const post = displayedVideos[index] || displayedVideos.find(v => String(v.id) === String(videoId));
+            if (post) {
+                try {
+                    localStorage.setItem('zozen_selected_video', JSON.stringify(post));
+                    saveHomeSession({ selectedVideo: post });
+                } catch (_) {}
+                const targetUrl = post.url || post.video_url;
+                if (targetUrl && isSafeMediaUrl(targetUrl)) {
+                    window.location.href = `watch.html?id=${encodeURIComponent(post.id ?? index)}&url=${encodeURIComponent(targetUrl)}`;
+                }
+            }
+            setTimeout(() => { isSelectingVideo = false; }, 500);
+        }
+
+        function selectShortVideo(index, videoId) {
+            if (isSelectingVideo) return;
+            isSelectingVideo = true;
+            const post = displayedShorts[index] || displayedShorts.find(v => String(v.id) === String(videoId));
+            if (post) {
+                try {
+                    localStorage.setItem('zozen_selected_short', JSON.stringify(post));
+                } catch (_) {}
+                window.location.href = `jjjj.html?id=${encodeURIComponent(post.id ?? index)}`;
+            }
+            setTimeout(() => { isSelectingVideo = false; }, 500);
+        }
+
         function attachDurationListeners() {
             const roots = [document.getElementById('mainGrid'), document.getElementById('shortsTrack')].filter(Boolean);
             roots.forEach(root => {
@@ -1176,7 +1205,7 @@
         }
 
         function mergeLocalPosts(localPosts = []) {
-            const keys = ['all_published_videos', 'publishedVideos'];
+            const keys = [R2_INDEX_CACHE_KEY, 'all_published_videos', 'publishedVideos'];
             const combined = [...localPosts];
             keys.forEach((key) => {
                 try {
@@ -1185,6 +1214,19 @@
                 } catch (_) {}
             });
             return combined;
+        }
+
+        function dedupePosts(posts = []) {
+            const seen = new Set();
+            const result = [];
+            for (const post of posts) {
+                if (!post) continue;
+                const key = String(post.id || post.url || post.video_url || post.title || '').trim();
+                if (!key || seen.has(key)) continue;
+                seen.add(key);
+                result.push(post);
+            }
+            return result;
         }
 
         window.addEventListener("DOMContentLoaded", async () => {
@@ -1212,176 +1254,65 @@
 
             syncProfileLinks();
 
-            if (restored && Array.isArray(restored.displayedVideos) && restored.displayedVideos.length > 0) {
-                renderShortsLine(restored.displayedVideos.filter(isShortPost));
-                renderVideosGrid(restored.displayedVideos);
+            const cachedCombined = dedupePosts([
+                ...(restored && Array.isArray(restored.displayedVideos) ? restored.displayedVideos : []),
+                ...mergeLocalPosts()
+            ]);
+            if (cachedCombined.length > 0) {
+                displayedVideos = cachedCombined;
+                renderShortsLine(cachedCombined.filter(isShortPost));
+                renderVideosGrid(cachedCombined);
+            }
+
+            if (typeof BroadcastChannel !== "undefined") {
+                const ch = new BroadcastChannel(VIDEOS_CHANNEL_NAME);
+                ch.onmessage = (event) => {
+                    if (event.data?.type === "VIDEO_PUBLISHED") {
+                        loadAndProcessVideosFromCloud();
+                    }
+                };
             }
 
             await loadAndProcessVideosFromCloud();
         });
 
         async function loadAndProcessVideosFromCloud() {
-            const grid = document.getElementById('mainGrid');
-            let posts = [];
             const localPosts = mergeLocalPosts();
-
-            if (supabaseClient) {
-                for (const table of ['zozen_videos', 'videos']) {
-                    try {
-                        const { data, error } = await supabaseClient.from(table).select('*');
-                        if (!error && Array.isArray(data) && data.length > 0) {
-                            const mapped = data.map((row, idx) => {
-                                const rowRef = resolveVideoRef(row);
-                                const matchedLocal = localPosts.find(lp =>
-                                    (rowRef && resolveVideoRef(lp) && String(rowRef) === String(resolveVideoRef(lp))) ||
-                                    (row.title && lp.title && String(row.title) === String(lp.title) && String(row.author || '') === String(lp.author || ''))
-                                );
-                                return {
-                                    ...matchedLocal,
-                                    ...row,
-                                    id: row.id ?? matchedLocal?.id ?? `${table}_${idx}`,
-                                    mediaRef: rowRef || resolveVideoRef(matchedLocal),
-                                    thumbnail: row.thumbnail || row.thumbnail_url || matchedLocal?.thumbnail || '',
-                                    url: row.url || row.video_url || matchedLocal?.url || '',
-                                    originalIndex: posts.length + idx
-                                };
-                            });
-                            posts.push(...mapped);
-                        }
-                    } catch (_) {}
-                }
-            }
-
-            localPosts.forEach((post, idx) => {
-                const exists = posts.some(p =>
-                    (post.cloud_id && p.id && String(post.cloud_id) === String(p.id)) ||
-                    (post.title && p.title && String(post.title) === String(p.title) && String(post.created_at || '') === String(p.created_at || ''))
-                );
-                if (!exists) {
-                    posts.push({
-                        id: post.id ?? `local_${idx}`,
-                        title: post.title || "Untitled",
-                        author: post.author || "User",
-                        url: post.url || post.video_url || '',
-                        mediaRef: resolveVideoRef(post),
-                        thumbnail: post.thumbnail || post.thumbnail_url || post.poster || '',
-                        duration: post.duration || '',
-                        post_type: post.post_type || '',
-                        storage: post.storage || '',
-                        views: post.views ?? 0,
-                        ignores: post.ignores ?? 0,
-                        forgiveness_used: Boolean(post.forgiveness_used),
-                        is_buried: Boolean(post.is_buried),
-                        originalIndex: posts.length
-                    });
-                }
-            });
-
-            if (posts.length === 0) {
-                displayedVideos = [];
-                saveHomeSession({ displayedVideos: [] });
-                renderShortsLine([]);
-                grid.innerHTML = `
-                    <div class="multi-lang-msg">
-                        <span class="lang-en">No published videos available.</span>
-                        <span class="lang-ar">لا توجد فيديوهات منشورة متاحة حالياً.</span>
-                        <span class="lang-ru">Опубликованные видео пока недоступны.</span>
-                    </div>
-                `;
-                return;
-            }
-
-            const scoredPosts = posts.map(post => {
-                if (post.is_buried) return { ...post, score: -999 };
-
-                if (post.ignores >= 1000) {
-                    if (!post.forgiveness_used) {
-                        post.forgiveness_used = true;
-                        post.ignores = 500;
-                    } else {
-                        post.is_buried = true;
-                        return { ...post, score: -999 };
-                    }
-                }
-
-                const vVec = textToVector((post.title || '') + " " + (post.author || ""));
-                let similarity = calculateCosineSimilarity(userVector, vVec);
-                if (post.views >= 100 && !post.forgiveness_used) {
-                    similarity += 0.3;
-                }
-
-                return { ...post, score: similarity };
-            });
-
-            scoredPosts.sort((a, b) => b.score - a.score);
-            displayedVideos = scoredPosts.filter(p => !p.is_buried);
-            saveHomeSession({ displayedVideos });
-
-            const shortsCandidates = displayedVideos.filter(isShortPost);
-            renderShortsLine(shortsCandidates.length > 0 ? shortsCandidates : displayedVideos.slice(0, 8));
-            renderVideosGrid(scoredPosts);
-        }
-
-        async function openSelectedVideo(chosenVideo, fallbackId, forceShortsPage = false) {
-            if (isSelectingVideo) return;
-            isSelectingVideo = true;
+            let remotePosts = [];
 
             try {
-                const ref = resolveVideoRef(chosenVideo);
-                const vaultUrl = ref ? await getVaultMediaByRef(ref) : '';
-                const payloadToStore = {
-                    ...chosenVideo,
-                    url: vaultUrl || chosenVideo.url || chosenVideo.video_url || '',
-                    mediaRef: ref
-                };
-
-                try {
-                    localStorage.setItem('selectedVideo', JSON.stringify(payloadToStore));
-                    saveHomeSession({ selectedVideoId: payloadToStore.id || fallbackId });
-                } catch (_) {
-                    localStorage.setItem('selectedVideo', JSON.stringify({
-                        ...chosenVideo,
-                        mediaRef: ref
-                    }));
+                const res = await fetch(WORKER_VIDEOS_URL, { cache: "no-store" });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data)) {
+                        remotePosts = data;
+                        try {
+                            localStorage.setItem(R2_INDEX_CACHE_KEY, JSON.stringify(data.slice(0, 500)));
+                        } catch (_) {}
+                    }
                 }
+            } catch (_) {}
 
-                const isShort = forceShortsPage || isShortPost(chosenVideo);
-                if (isShort) {
-                    try {
-                        const queue = displayedShorts.length > 0 ? displayedShorts : [payloadToStore];
-                        localStorage.setItem('zozen_shorts_queue', JSON.stringify(queue));
-                        localStorage.setItem('zozen_selected_short_id', String(payloadToStore.id ?? fallbackId ?? ''));
-                    } catch (_) {}
-                    window.location.href = 'jjjj.html';
-                    return;
-                }
+            const merged = dedupePosts([...remotePosts, ...localPosts]).map((row, idx) => ({
+                ...row,
+                id: row.id ?? `r2_${idx}`,
+                url: row.url || row.video_url || '',
+                video_url: row.video_url || row.url || '',
+                originalIndex: idx
+            }));
 
-                window.location.href = hasActiveAccount() ? 'v2.html' : 'v.html';
-            } catch (_) {
-                isSelectingVideo = false;
-            }
-        }
+            const scored = merged
+                .filter(p => !p.is_buried)
+                .map((post) => {
+                    const vec = textToVector(`${post.title || ''} ${post.author || ''}`);
+                    const sim = calculateCosineSimilarity(userVector, vec);
+                    return { ...post, score: sim };
+                });
 
-        async function selectShortVideo(index, videoId) {
-            const globalPosts = mergeLocalPosts();
-            const chosenVideo =
-                displayedShorts.find(p => String(p.id) === String(videoId)) ||
-                displayedVideos.find(p => String(p.id) === String(videoId)) ||
-                globalPosts.find(p => String(p.id) === String(videoId)) ||
-                displayedShorts[index] ||
-                { id: videoId || index, title: 'Short Zozen', author: 'User', post_type: 'short' };
-            await openSelectedVideo(chosenVideo, videoId, true);
-        }
-
-        async function selectVideo(index, videoId) {
-            const globalPosts = mergeLocalPosts();
-            const chosenVideo =
-                displayedVideos.find(p => String(p.id) === String(videoId)) ||
-                globalPosts.find(p => String(p.id) === String(videoId)) ||
-                displayedVideos[index] ||
-                globalPosts[index] ||
-                { id: videoId || index, title: 'مقطع Zozen زوزين', author: 'User' };
-            await openSelectedVideo(chosenVideo, videoId, false);
+            displayedVideos = scored;
+            renderShortsLine(scored.filter(isShortPost));
+            renderVideosGrid(scored);
+            saveHomeSession();
         }
 
         // PWA Service Worker registration
