@@ -6,9 +6,6 @@
     <title>إنشاء - Zozen Studio</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-    <!-- Supabase SDK -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
     <style>
         :root {
             --bg-color: #F4EAE1;
@@ -152,7 +149,7 @@
 
             <div class="duration-notice">
                 <i class="fas fa-bolt"></i>
-                <strong>نشر تلقائي حتى 40 دقيقة:</strong> جميع الفيديوهات تُرفع مباشرة إلى <strong>Cloudflare R2</strong>، وتُحفظ البيانات النصية فقط في Supabase.
+                <strong>نشر تلقائي حتى 40 دقيقة:</strong> جميع الفيديوهات تُرفع مباشرة إلى <strong>Cloudflare R2</strong> ويُحفظ فهرسها عبر العامل بدون Supabase.
             </div>
 
             <div id="permissionButtons" class="permission-buttons">
@@ -204,20 +201,16 @@
             }
         });
 
-        const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
-        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
-        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
         const WORKER_BASE_URL = "https://flat-poetry-fc5c.mustasrnnnl15690553.workers.dev";
         const LARGE_VIDEO_UPLOAD_ENDPOINT = `${WORKER_BASE_URL}/upload`;
         const MULTIPART_CREATE_ENDPOINT = `${WORKER_BASE_URL}/multipart/create`;
         const MULTIPART_PART_ENDPOINT = `${WORKER_BASE_URL}/multipart/part`;
         const MULTIPART_COMPLETE_ENDPOINT = `${WORKER_BASE_URL}/multipart/complete`;
         const MULTIPART_ABORT_ENDPOINT = `${WORKER_BASE_URL}/multipart/abort`;
+        const VIDEOS_INDEX_ENDPOINT = `${WORKER_BASE_URL}/videos`;
         const R2_PUBLIC_BASE = "https://pub-3d64b393e9a04709938c28bfcd7e7959.r2.dev";
         const R2_PREFIX = "Zoozen";
 
-        const VIDEOS_TABLE = "videos";
         const MAX_VIDEO_DURATION_SECONDS = 2400; // 40 دقيقة
         const MULTIPART_CHUNK_BYTES = 6 * 1024 * 1024; // 6 MB لكل جزء
 
@@ -364,7 +357,7 @@
             document.getElementById("sizeInfoPreview").textContent = `حجم الملف: ${formatMB(selectedVideoFile.size)}`;
 
             publishBtn.disabled = false;
-            setBoxMessage("resolutionInfoPreview", "سيتم رفع الفيديو إلى R2 وحفظ البيانات النصية فقط في Supabase.");
+            setBoxMessage("resolutionInfoPreview", "سيتم رفع الفيديو إلى R2 وحفظ فهرسه عبر العامل.");
 
             player.style.display = "block";
             if (previewObjectUrl) { try { URL.revokeObjectURL(previewObjectUrl); } catch (_) {} }
@@ -572,35 +565,29 @@
 
             try {
                 const uploadResult = await uploadToExternalStorage(selectedVideoFile);
-                const storageProvider = "r2";
-                const storageMode = "external_r2_multipart";
-
                 const videoUrl = uploadResult.url;
-                setProgress(94, "جاري حفظ البيانات النصية...");
-                const currentUser = resolvePublisherName();
-                const baseRecord = {
-                    title,
-                    url: videoUrl,
-                    video_url: videoUrl,
-                    author: currentUser,
-                    username: currentUser,
-                    created_at: new Date().toISOString()
-                };
-                const extendedRecord = {
-                    ...baseRecord,
-                    storage_mode: storageMode,
-                    storage_provider: storageProvider,
-                    storage_key: uploadResult.key,
-                    compressed_sd: false,
-                    height: selectedVideoDimensions.height || null,
-                    duration: verifiedDuration ? Math.round(verifiedDuration) : null
-                };
 
-                let { error: dbError } = await supabaseClient.from(VIDEOS_TABLE).insert([extendedRecord]);
-                if (dbError && /compressed_sd|duration|storage_mode|storage_provider|storage_key|height|schema cache/i.test(dbError.message || "")) {
-                    dbError = (await supabaseClient.from(VIDEOS_TABLE).insert([baseRecord])).error;
+                setProgress(94, "جاري حفظ الفهرس في R2...");
+                const currentUser = resolvePublisherName();
+                const metaRes = await fetch(VIDEOS_INDEX_ENDPOINT, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        title,
+                        url: videoUrl,
+                        video_url: videoUrl,
+                        author: currentUser,
+                        username: currentUser,
+                        storage_provider: "r2",
+                        storage_key: uploadResult.key,
+                        height: selectedVideoDimensions.height || null,
+                        duration: verifiedDuration ? Math.round(verifiedDuration) : null
+                    })
+                });
+                const metaData = await metaRes.json().catch(() => ({}));
+                if (!metaRes.ok || metaData.ok === false) {
+                    throw new Error(metaData.error || `فشل حفظ سجل الفيديو في العامل (HTTP ${metaRes.status})`);
                 }
-                if (dbError) throw new Error(dbError.message);
 
                 setProgress(100, "تم النشر بنجاح!");
                 setTimeout(() => { window.location.href = "index.html"; }, 400);
