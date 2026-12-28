@@ -6,9 +6,8 @@
     <title>إنشاء - Zozen Studio</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-    <!-- Supabase SDK & TUS Resumable Upload -->
+    <!-- Supabase SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
 
     <style>
         :root {
@@ -153,7 +152,7 @@
 
             <div class="duration-notice">
                 <i class="fas fa-bolt"></i>
-                <strong>نشر تلقائي حتى 40 دقيقة:</strong> الملفات حتى <strong>50 MB</strong> تُرفع مباشرة إلى Supabase، والملفات الأكبر تُرفع مجزأة (Multipart) إلى R2.
+                <strong>نشر تلقائي حتى 40 دقيقة:</strong> جميع الفيديوهات تُرفع مباشرة إلى <strong>Cloudflare R2</strong>، وتُحفظ البيانات النصية فقط في Supabase.
             </div>
 
             <div id="permissionButtons" class="permission-buttons">
@@ -206,7 +205,6 @@
         });
 
         const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
-        const SUPABASE_PROJECT_REF = "lzvtnfdgynwczrkwlwhf";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -219,11 +217,9 @@
         const R2_PUBLIC_BASE = "https://pub-3d64b393e9a04709938c28bfcd7e7959.r2.dev";
         const R2_PREFIX = "Zoozen";
 
-        const VIDEOS_BUCKET = "videos";
         const VIDEOS_TABLE = "videos";
         const MAX_VIDEO_DURATION_SECONDS = 2400; // 40 دقيقة
-        const MAX_FREE_STORAGE_BYTES = 50 * 1024 * 1024; // 50 MB
-        const MULTIPART_CHUNK_BYTES = 6 * 1024 * 1024; // 6 MB لكل جزء (أعلى من حد 5 MB في R2)
+        const MULTIPART_CHUNK_BYTES = 6 * 1024 * 1024; // 6 MB لكل جزء
 
         let selectedVideoFile = null;
         let selectedVideoDuration = null;
@@ -346,10 +342,7 @@
                         disableOkButton();
                         return;
                     }
-                    const routeText = file.size > MAX_FREE_STORAGE_BYTES
-                        ? "سيُرفع مجزأً إلى R2"
-                        : "مناسب للرفع المباشر";
-                    setBoxMessage("resolutionInfoStudio", `الحجم ${formatMB(file.size)} — ${routeText}.`);
+                    setBoxMessage("resolutionInfoStudio", `الحجم ${formatMB(file.size)} — سيُرفع إلى R2.`);
                     enableOkButton();
                 };
 
@@ -370,11 +363,8 @@
             const publishBtn = document.getElementById("finalPublishBtn");
             document.getElementById("sizeInfoPreview").textContent = `حجم الملف: ${formatMB(selectedVideoFile.size)}`;
 
-            const isLarge = selectedVideoFile.size > MAX_FREE_STORAGE_BYTES;
             publishBtn.disabled = false;
-            if (isLarge) {
-                setBoxMessage("resolutionInfoPreview", "الحجم فوق 50 MB: سيتم رفعه مجزأً (Multipart) إلى R2.");
-            }
+            setBoxMessage("resolutionInfoPreview", "سيتم رفع الفيديو إلى R2 وحفظ البيانات النصية فقط في Supabase.");
 
             player.style.display = "block";
             if (previewObjectUrl) { try { URL.revokeObjectURL(previewObjectUrl); } catch (_) {} }
@@ -407,49 +397,7 @@
             return localStorage.getItem("user_email") || "User";
         }
 
-        function uploadResumableTus(storagePath, file) {
-            return new Promise((resolve, reject) => {
-                if (typeof tus === "undefined") { reject(new Error("مكتبة TUS غير محمّلة.")); return; }
-                const startedAt = Date.now();
-                const upload = new tus.Upload(file, {
-                    endpoint: `https://${SUPABASE_PROJECT_REF}.storage.supabase.co/storage/v1/upload/resumable`,
-                    retryDelays: [0, 1000, 3000, 5000],
-                    uploadDataDuringCreation: true,
-                    removeFingerprintOnSuccess: true,
-                    chunkSize: 6 * 1024 * 1024,
-                    headers: {
-                        authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-                        apikey: SUPABASE_ANON_KEY,
-                        "x-upsert": "false"
-                    },
-                    metadata: {
-                        bucketName: VIDEOS_BUCKET,
-                        objectName: storagePath,
-                        contentType: file.type || "video/mp4",
-                        cacheControl: "3600"
-                    },
-                    onError(err) { reject(new Error(err?.message || "فشل الرفع إلى التخزين.")); },
-                    onProgress(uploaded, total) {
-                        if (!total) return;
-                        const pct = Math.round((uploaded / total) * 88);
-                        const speed = (uploaded / (1024 * 1024)) / Math.max(0.2, (Date.now() - startedAt) / 1000);
-                        setProgress(pct, `رفع ${pct}% (${formatMB(uploaded)} / ${formatMB(total)} • ${speed.toFixed(1)} MB/s)`);
-                    },
-                    onSuccess() {
-                        resolve({
-                            url: `${SUPABASE_URL}/storage/v1/object/public/${VIDEOS_BUCKET}/${storagePath}`,
-                            key: storagePath
-                        });
-                    }
-                });
-                upload.findPreviousUploads().then((prev) => {
-                    if (prev.length) upload.resumeFromPreviousUpload(prev[0]);
-                    upload.start();
-                }).catch(() => upload.start());
-            });
-        }
-
-        async function uploadSingleChunk(url, blob, partNumber, uploadId, key, retries = 3) {
+        async function uploadSingleChunk(url, blob, partNumber, retries = 3) {
             for (let attempt = 1; attempt <= retries; attempt++) {
                 try {
                     return await new Promise((resolve, reject) => {
@@ -521,7 +469,7 @@
                     const chunk = file.slice(start, end);
 
                     const partUrl = `${MULTIPART_PART_ENDPOINT}?key=${encodeURIComponent(objectKey)}&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`;
-                    const uploadedPart = await uploadSingleChunk(partUrl, chunk, partNumber, uploadId, objectKey);
+                    const uploadedPart = await uploadSingleChunk(partUrl, chunk, partNumber);
                     parts.push(uploadedPart);
 
                     uploadedBytes += chunk.size;
@@ -580,11 +528,11 @@
                         const finalUrl = data.url || `${R2_PUBLIC_BASE.replace(/\/+$/, "")}/${cleanKey}`;
                         resolve({ url: finalUrl, key: cleanKey || finalUrl });
                     } else {
-                        reject(new Error(data.error || `فشل رفع الفيديو الكبير (HTTP ${xhr.status}): ${(xhr.responseText || "").slice(0, 140) || "بدون تفاصيل"}`));
+                        reject(new Error(data.error || `فشل رفع الفيديو إلى R2 (HTTP ${xhr.status}): ${(xhr.responseText || "").slice(0, 140) || "بدون تفاصيل"}`));
                     }
                 };
 
-                xhr.ontimeout = () => reject(new Error("انتهت مهلة رفع الفيديو الكبير إلى R2."));
+                xhr.ontimeout = () => reject(new Error("انتهت مهلة رفع الفيديو إلى R2."));
                 xhr.onerror = () => reject(new Error(`تعذر الاتصال بخادم R2 (تحقق من رابط العامل flat-poetry-fc5c أو CORS للأصل ${window.location.origin}).`));
 
                 const formData = new FormData();
@@ -606,41 +554,29 @@
 
         async function uploadVideoToCloud() {
             const title = document.getElementById("videoTitleInput").value.trim();
-            if (!title) { alert("يرجى كتابة عنوان للفيديو قبل النشر."); return; }
-            if (!selectedVideoFile) { alert("يرجى اختيار فيديو أولاً."); return; }
+            if (!title) { setBoxMessage("durationErrorPreview", "يرجى كتابة عنوان للفيديو قبل النشر."); return; }
+            if (!selectedVideoFile) { setBoxMessage("durationErrorPreview", "يرجى اختيار فيديو أولاً."); return; }
 
             const verifiedDuration = selectedVideoDuration ?? (await probeVideoMeta(selectedVideoFile)).duration;
             if (typeof verifiedDuration === "number" && Number.isFinite(verifiedDuration) && verifiedDuration > MAX_VIDEO_DURATION_SECONDS) {
                 const msg = `مدة الفيديو (${formatDuration(verifiedDuration)}) تتجاوز الحد المسموح وهو 40 دقيقة.`;
                 setBoxMessage("durationErrorPreview", msg);
-                alert(msg);
                 return;
             }
 
-            const isLarge = selectedVideoFile.size > MAX_FREE_STORAGE_BYTES;
+            setBoxMessage("durationErrorPreview", "");
             const btn = document.getElementById("finalPublishBtn");
             btn.disabled = true; btn.style.background = "#ccc";
             document.getElementById("progressBarContainer").style.display = "block";
-            setProgress(0, `تهيئة الرفع (${formatMB(selectedVideoFile.size)})...`);
+            setProgress(0, `تهيئة الرفع إلى R2 (${formatMB(selectedVideoFile.size)})...`);
 
             try {
-                let uploadResult;
-                let storageProvider = "supabase";
-                let storageMode = "object_storage";
-
-                if (isLarge) {
-                    uploadResult = await uploadToExternalStorage(selectedVideoFile);
-                    storageProvider = "r2";
-                    storageMode = "external_r2_multipart";
-                } else {
-                    const safeExt = (selectedVideoFile.name.split(".").pop() || "mp4").replace(/[^a-zA-Z0-9]/g, "") || "mp4";
-                    const safeBase = selectedVideoFile.name.replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40) || "video";
-                    const storagePath = `studio/${Date.now()}_${safeBase}.${safeExt}`;
-                    uploadResult = await uploadResumableTus(storagePath, selectedVideoFile);
-                }
+                const uploadResult = await uploadToExternalStorage(selectedVideoFile);
+                const storageProvider = "r2";
+                const storageMode = "external_r2_multipart";
 
                 const videoUrl = uploadResult.url;
-                setProgress(94, "جاري حفظ البيانات...");
+                setProgress(94, "جاري حفظ البيانات النصية...");
                 const currentUser = resolvePublisherName();
                 const baseRecord = {
                     title,
@@ -670,7 +606,6 @@
                 setTimeout(() => { window.location.href = "index.html"; }, 400);
             } catch (err) {
                 setBoxMessage("durationErrorPreview", err?.message || "تعذر رفع الفيديو.");
-                alert(err?.message || "تعذر رفع الفيديو.");
                 resetPublishState();
             }
         }
