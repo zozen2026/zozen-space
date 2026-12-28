@@ -101,7 +101,7 @@
 </head>
 <body>
     <div class="sidebar">
-        <a href="index.html" id="homeNavBtn" title="الرئيسية"><i class="fas fa-home"></i></a>
+        <a href="index.html" id="homeNavBtn" title="الصفحة الرئيسية"><i class="fas fa-home"></i></a>
         <a href="profile2.html" title="البروفايل"><i class="fas fa-user-circle profile-icon"></i></a>
         <a href="bell2.html" title="الإشعارات"><i class="fas fa-bell"></i></a>
         <a href="create2.html" title="إنشاء"><i class="fas fa-external-link-alt"></i></a>
@@ -149,7 +149,7 @@
 
             <div class="duration-notice">
                 <i class="fas fa-bolt"></i>
-                <strong>نشر تلقائي حتى 40 دقيقة:</strong> جميع الفيديوهات تُرفع مباشرة إلى <strong>Cloudflare R2</strong> وتُرسل إلى فهرس <strong>index.html</strong> عبر العامل بدون Supabase.
+                <strong>نشر تلقائي حتى 40 دقيقة:</strong> جميع الفيديوهات تُرفع مباشرة إلى <strong>Cloudflare R2</strong> وتُرسل إلى <strong>الصفحة الرئيسية</strong> عبر العامل بدون Supabase.
             </div>
 
             <div id="permissionButtons" class="permission-buttons">
@@ -360,7 +360,7 @@
             document.getElementById("sizeInfoPreview").textContent = `حجم الملف: ${formatMB(selectedVideoFile.size)}`;
 
             publishBtn.disabled = false;
-            setBoxMessage("resolutionInfoPreview", "سيتم رفع الفيديو إلى R2 وتحديث فهرس index.html عبر العامل.");
+            setBoxMessage("resolutionInfoPreview", "سيتم رفع الفيديو إلى R2 وتحديث فهرس الصفحة الرئيسية عبر العامل.");
 
             player.style.display = "block";
             if (previewObjectUrl) { try { URL.revokeObjectURL(previewObjectUrl); } catch (_) {} }
@@ -393,7 +393,7 @@
             return localStorage.getItem("user_email") || "User";
         }
 
-        function syncVideoToIndexCache(record) {
+        function syncVideoToHomeCache(record) {
             if (!record || !record.url) return;
             try {
                 const existing = JSON.parse(localStorage.getItem(INDEX_CACHE_KEY) || "[]");
@@ -589,7 +589,7 @@
                 const uploadResult = await uploadToExternalStorage(selectedVideoFile);
                 const videoUrl = uploadResult.url;
 
-                setProgress(94, "جاري إرسال الفيديو إلى فهرس index.html...");
+                setProgress(94, "جاري إرسال الفيديو إلى الصفحة الرئيسية...");
                 const currentUser = resolvePublisherName();
                 const payload = {
                     title,
@@ -618,9 +618,9 @@
                     id: String(Date.now()),
                     created_at: new Date().toISOString()
                 };
-                syncVideoToIndexCache(savedRecord);
+                syncVideoToHomeCache(savedRecord);
 
-                setProgress(100, "تم النشر وإرسال الفيديو إلى index.html!");
+                setProgress(100, "تم النشر وإرسال الفيديو إلى الصفحة الرئيسية!");
                 setTimeout(() => { window.location.href = "index.html"; }, 400);
             } catch (err) {
                 setBoxMessage("durationErrorPreview", err?.message || "تعذر رفع الفيديو.");
