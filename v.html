@@ -3,28 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مشغل الفيديو المتفاعل - التصميم البرتقالي</title>
+    <title>مشغل الفيديو المتفاعل - Zozen زوزين</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
         * { box-sizing: border-box; }
         body { margin: 0; padding: 0; background-color: #F4EAE1; font-family: 'Segoe UI', sans-serif; overflow-x: hidden; }
-        
-        /* القائمة الجانبية الأصلية */
+
         .sidebar { position: fixed; right: 0; top: 0; height: 100%; width: 80px; background: white; display: flex; flex-direction: column; align-items: center; padding-top: 30px; z-index: 2000; box-shadow: -2px 0 10px rgba(0,0,0,0.1); }
         .sidebar a { margin-bottom: 35px; color: rgb(255, 136, 0); font-size: 26px; text-decoration: none; transition: 0.3s; display: flex; align-items: center; justify-content: center; }
         .sidebar a:hover { transform: scale(1.2); color: #ffe0b2; }
-        
-        /* الهيدر العلوي */
-        .header-top { position: fixed; top: 0; left: 0; right: 80px; height: 80px; background: white; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
 
-        /* حاوية المحتوى الرئيسي للمشغل والاقتراحات */
+        .header-top { position: fixed; top: 0; left: 0; right: 80px; height: 80px; background: white; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .brand-link { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; font-size: 22px; color: #ff6600; }
+
         .player-container { display: flex; gap: 25px; padding: 110px 40px 40px 110px; margin-right: 80px; direction: rtl; }
 
-        /* قسم الفيديوهات المقترحة على الجانب الأيمن */
         .suggestions-sidebar { width: 350px; flex-shrink: 0; display: flex; flex-direction: column; gap: 15px; }
         .suggestion-title { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 5px; border-bottom: 2px solid orange; padding-bottom: 5px; }
-        
-        /* كارت الفيديو المقترح */
+
         .suggested-card { background: white; border-radius: 10px; overflow: hidden; display: flex; gap: 10px; padding: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); cursor: pointer; transition: 0.3s; border-right: 3px solid transparent; }
         .suggested-card:hover { transform: scale(1.02); border-right: 3px solid orange; }
         .suggested-thumb { width: 120px; aspect-ratio: 16/9; background: #000; object-fit: cover; border-radius: 5px; flex-shrink: 0; }
@@ -32,27 +28,22 @@
         .suggested-video-title { font-weight: bold; font-size: 14px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .suggested-meta { font-size: 12px; color: orange; margin-top: 5px; }
 
-        /* قسم المشغل الرئيسي والتعليقات على اليسار */
         .main-player-area { flex-grow: 1; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
         .video-box { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
         .main-video { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 10px; object-fit: contain; display: block; }
-        
-        /* تفاصيل الفيديو والتفاعل */
+        .player-error { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #fef2f2; color: #b91c1c; font-size: 14px; font-weight: 600; display: none; }
+
         .video-details { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
         .details-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-        
+
         .title-and-views { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
         .video-title { font-size: 22px; font-weight: bold; color: #333; word-break: break-word; }
-        
-        /* عدد المشاهدات باللون الأسود وتحت العنوان مباشرة */
         .views-count-text { font-size: 14px; color: #000000; font-weight: 600; }
-        
-        /* زر الإعجاب (القلب) */
+
         .like-btn { cursor: pointer; font-size: 22px; color: #ccc; transition: 0.2s; display: flex; align-items: center; gap: 8px; font-weight: bold; user-select: none; flex-shrink: 0; }
         .like-btn.liked { color: orange; }
         .like-btn:hover { transform: scale(1.1); }
 
-        /* منطقة بيانات الحساب */
         .account-info { display: flex; align-items: center; gap: 15px; padding-top: 15px; border-top: 1px solid #eee; margin-top: 5px; }
         .account-link { display: flex; align-items: center; gap: 15px; text-decoration: none; cursor: pointer; }
         .account-img { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; border: 2px solid orange; background: #ccc; flex-shrink: 0; }
@@ -60,7 +51,6 @@
         .user-name { font-weight: bold; color: orange; font-size: 16px; }
         .account-name { color: #777; font-size: 13px; margin-top: 2px; }
 
-        /* قسم التعليقات */
         .comments-section { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
         .comments-title { font-size: 18px; font-weight: bold; margin-bottom: 15px; color: #333; }
         .comment-input-box { display: flex; gap: 15px; margin-bottom: 25px; align-items: center; }
@@ -76,7 +66,6 @@
         .comment-user-meta span { color: #999; font-size: 11px; font-weight: normal; margin-right: 5px; }
         .comment-text-body { font-size: 14px; color: #444; line-height: 1.4; word-break: break-word; }
 
-        /* تصميم نافذة التنبيه (Modal) لتسجيل الدخول */
         .auth-modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); display: none; justify-content: center; align-items: center; z-index: 3000; padding: 16px; }
         .auth-modal { background: white; width: 90%; max-width: 350px; padding: 25px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.2); position: relative; text-align: center; display: flex; flex-direction: column; gap: 20px; }
         .auth-modal-close { position: absolute; top: 15px; left: 15px; font-size: 20px; color: #777; cursor: pointer; transition: 0.2s; }
@@ -86,146 +75,68 @@
         .auth-modal-btn:hover { background: rgb(255, 115, 0); }
 
         @media (max-width: 992px) {
-            .player-container {
-                flex-direction: column;
-                padding: 100px 20px 90px 20px;
-                margin-right: 80px;
-            }
-            .suggestions-sidebar {
-                width: 100%;
-            }
+            .player-container { flex-direction: column; padding: 100px 20px 90px 20px; margin-right: 80px; }
+            .suggestions-sidebar { width: 100%; }
         }
-
         @media (max-width: 768px) {
-            .sidebar {
-                top: auto;
-                bottom: 0;
-                right: 0;
-                left: 0;
-                width: 100%;
-                height: 65px;
-                flex-direction: row;
-                justify-content: space-around;
-                padding-top: 0;
-                box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
-            }
-            .sidebar a {
-                margin-bottom: 0;
-                font-size: 22px;
-            }
-            .header-top {
-                right: 0;
-                height: 65px;
-                padding: 0 16px;
-            }
-            .player-container {
-                flex-direction: column;
-                gap: 14px;
-                padding: 65px 0 88px 0;
-                margin: 0;
-                width: 100%;
-            }
-            .main-player-area {
-                gap: 14px;
-                width: 100%;
-            }
-            .video-box {
-                padding: 0 0 14px 0;
-                border-radius: 0;
-                width: 100%;
-            }
-            .main-video {
-                width: 100vw;
-                max-width: 100%;
-                aspect-ratio: 16 / 10;
-                border-radius: 0;
-            }
-            .video-details {
-                margin-top: 12px;
-                padding: 0 14px;
-            }
-            .video-title {
-                font-size: 18px;
-            }
-            .like-btn {
-                font-size: 19px;
-            }
-            .account-img {
-                width: 42px;
-                height: 42px;
-            }
-            .user-name {
-                font-size: 15px;
-            }
-            .comments-section {
-                padding: 16px 14px;
-                border-radius: 0;
-            }
-            .comment-input-box {
-                gap: 8px;
-                margin-bottom: 18px;
-            }
-            .comment-input {
-                padding: 10px 14px;
-                font-size: 13px;
-            }
-            .comment-submit-btn {
-                padding: 10px 16px;
-                font-size: 13px;
-            }
-            .comment-card {
-                padding: 12px;
-                gap: 10px;
-            }
-            .comment-user-img {
-                width: 34px;
-                height: 34px;
-            }
-            .suggestions-sidebar {
-                width: 100%;
-                gap: 12px;
-                padding: 0 12px;
-            }
-            .suggestion-title {
-                font-size: 16px;
-            }
-            .suggested-thumb {
-                width: 104px;
-            }
+            .sidebar { top: auto; bottom: 0; right: 0; left: 0; width: 100%; height: 65px; flex-direction: row; justify-content: space-around; padding-top: 0; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); }
+            .sidebar a { margin-bottom: 0; font-size: 22px; }
+            .header-top { right: 0; height: 65px; padding: 0 16px; }
+            .player-container { flex-direction: column; gap: 14px; padding: 65px 0 88px 0; margin: 0; width: 100%; }
+            .main-player-area { gap: 14px; width: 100%; }
+            .video-box { padding: 0 0 14px 0; border-radius: 0; width: 100%; }
+            .main-video { width: 100vw; max-width: 100%; aspect-ratio: 16 / 10; border-radius: 0; }
+            .video-details { margin-top: 12px; padding: 0 14px; }
+            .video-title { font-size: 18px; }
+            .like-btn { font-size: 19px; }
+            .account-img { width: 42px; height: 42px; }
+            .user-name { font-size: 15px; }
+            .comments-section { padding: 16px 14px; border-radius: 0; }
+            .comment-input-box { gap: 8px; margin-bottom: 18px; }
+            .comment-input { padding: 10px 14px; font-size: 13px; }
+            .comment-submit-btn { padding: 10px 16px; font-size: 13px; }
+            .comment-card { padding: 12px; gap: 10px; }
+            .comment-user-img { width: 34px; height: 34px; }
+            .suggestions-sidebar { width: 100%; gap: 12px; padding: 0 12px; }
+            .suggestion-title { font-size: 16px; }
+            .suggested-thumb { width: 104px; }
         }
     </style>
 </head>
 <body onload="initPlayer()">
 
     <div class="sidebar">
-        <a href="index.html"><i class="fas fa-house"></i></a>
-        <a href="profile.html"><i class="fas fa-circle-user"></i></a>
-        <a href="bell.html"><i class="fas fa-bell"></i></a>
-        <a href="create.html"><i class="fas fa-external-link-alt"></i></a>
+        <a href="index.html" title="الرئيسية"><i class="fas fa-house"></i></a>
+        <a href="profile.html" title="البروفايل"><i class="fas fa-circle-user"></i></a>
+        <a href="bell.html" title="الإشعارات"><i class="fas fa-bell"></i></a>
+        <a href="create.html" title="إنشاء"><i class="fas fa-external-link-alt"></i></a>
     </div>
 
     <div class="header-top">
-        <img src="file:///C:/Users/USER/Desktop/مجلد جديد/.png-image_16162666.png" style="width: 40px; height: 40px; object-fit: contain;" alt="Logo">
+        <a href="index.html" class="brand-link" aria-label="Zozen زوزين">
+            <svg viewBox="0 0 512 512" width="38" height="38">
+                <rect width="512" height="512" rx="112" fill="#ff6600"/>
+                <path d="M294 84L138 282h104l-24 146 156-198H270l24-146z" fill="#ffffff"/>
+            </svg>
+            <span>Zozen</span>
+        </a>
     </div>
 
     <div class="player-container">
-        
         <div class="suggestions-sidebar">
             <div class="suggestion-title">فيديوهات مقترحة</div>
             <div id="suggestionsGrid"></div>
         </div>
 
         <div class="main-player-area">
-            
             <div class="video-box">
-                <!-- تم إضافة كود تتبع 4 ثوانٍ للمشاهدة -->
-                <video id="mainVideoPlayer" class="main-video" controls autoplay playsinline src="" ontimeupdate="checkViewTime()"></video>
-                
+                <video id="mainVideoPlayer" class="main-video" controls autoplay playsinline preload="metadata" ontimeupdate="checkViewTime()"></video>
+                <div id="playerError" class="player-error"></div>
+
                 <div class="video-details">
                     <div class="details-header">
                         <div class="title-and-views">
                             <div id="mainVideoTitle" class="video-title">تحميل العنوان...</div>
-                            <!-- عدد المشاهدات باللون الأسود وتحت العنوان مباشرة -->
                             <div class="views-count-text">الـمشاهدات: <span id="mainVideoViews">0</span></div>
                         </div>
                         <div id="likeButton" class="like-btn" onclick="toggleLike()">
@@ -233,7 +144,7 @@
                             <span id="likeCount">0</span>
                         </div>
                     </div>
-                    
+
                     <div class="account-info">
                         <div id="accountLinkContainer" class="account-link">
                             <img id="mainAccountImg" class="account-img" src="" alt="صورة الحساب">
@@ -248,7 +159,7 @@
 
             <div class="comments-section">
                 <div class="comments-title">التعليقات (<span id="commentsCount">0</span>)</div>
-                
+
                 <div class="comment-input-box">
                     <input type="text" id="newCommentInput" class="comment-input" placeholder="اكتب تعليقاً علنياً..." onclick="checkAuthForComment(event)">
                     <button class="comment-submit-btn" onclick="addNewComment()">تعليق</button>
@@ -256,12 +167,9 @@
 
                 <div id="commentsList" class="comments-list"></div>
             </div>
-
         </div>
-
     </div>
 
-    <!-- نافذة منبثقة لتنبيه تسجيل الدخول -->
     <div id="authModal" class="auth-modal-overlay">
         <div class="auth-modal">
             <span class="auth-modal-close" onclick="closeAuthModal()">&times;</span>
@@ -271,12 +179,126 @@
     </div>
 
     <script>
+    const WORKER_VIDEOS_URL = "https://flat-poetry-fc5c.mustasrnnnl15690553.workers.dev/videos";
+    const R2_PUBLIC_BASE = "https://pub-3d64b393e9a04709938c28bfcd7e7959.r2.dev";
+    const VISUAL_VAULT_DB = "ZozenVideoVault_v1";
+    const VISUAL_VAULT_STORE = "visual_media";
+    const LOCAL_VAULT_DB = "ZozenLocalVault";
+    const LOCAL_VAULT_STORE = "raw_videos";
+
     let currentVideo = null;
-    let viewCountedForCurrentSession = false; // لمنع احتساب أكثر من مشاهدة لنفس الجلسة/الفيديو
+    let catalogVideos = [];
+    let viewCountedForCurrentSession = false;
+    let activeBlobUrl = "";
+
+    const escapeHtml = (str = '') => String(str).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+
+    function safeKey(input = '') {
+        let h = 2166136261;
+        const s = String(input || '');
+        for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return (h >>> 0).toString(36);
+    }
+
+    function normalizeVideo(row, idx = 0) {
+        if (!row || typeof row !== 'object') return null;
+        const key = String(row.storage_key || row.key || row.media_ref || row.mediaRef || '').replace(/^\/+/, '');
+        const rawUrl = String(row.url || row.video_url || row.r2_url || row.stream_url || '').trim();
+        const resolvedUrl = rawUrl
+            ? (/^(https?:\/\/|blob:|data:|\.{0,2}\/)/i.test(rawUrl) ? rawUrl : `${R2_PUBLIC_BASE}/${rawUrl.replace(/^\/+/, '')}`)
+            : (key ? `${R2_PUBLIC_BASE}/${key}` : '');
+
+        return {
+            ...row,
+            id: row.id ?? row.video_id ?? key ?? `vid_${idx}`,
+            title: row.title || row.name || 'بدون عنوان',
+            userName: row.userName || row.author || row.username || 'مستخدم',
+            accountName: row.accountName || row.handle || '',
+            accountImg: row.accountImg || row.avatar || '',
+            thumbnail: row.thumbnail || row.thumbnail_url || row.poster || '',
+            mediaRef: row.media_ref || row.mediaRef || row.local_id || '',
+            url: resolvedUrl,
+            views: Number(row.views) || 0,
+            likes: Number(row.likes) || 0
+        };
+    }
+
+    function openVault(dbName, storeName) {
+        return new Promise((resolve) => {
+            if (!window.indexedDB) return resolve(null);
+            const req = indexedDB.open(dbName, 1);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(storeName)) {
+                    db.createObjectStore(storeName, { keyPath: dbName === LOCAL_VAULT_DB ? "id" : "mediaRef" });
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+        });
+    }
+
+    async function getVaultSrc(mediaRef) {
+        if (!mediaRef) return "";
+        const vdb = await openVault(VISUAL_VAULT_DB, VISUAL_VAULT_STORE);
+        if (vdb && vdb.objectStoreNames.contains(VISUAL_VAULT_STORE)) {
+            const val = await new Promise((res) => {
+                const tx = vdb.transaction(VISUAL_VAULT_STORE, "readonly");
+                const r = tx.objectStore(VISUAL_VAULT_STORE).get(mediaRef);
+                r.onsuccess = () => res(r.result?.mediaData || "");
+                r.onerror = () => res("");
+            });
+            if (val) return val;
+        }
+        const ldb = await openVault(LOCAL_VAULT_DB, LOCAL_VAULT_STORE);
+        if (ldb && ldb.objectStoreNames.contains(LOCAL_VAULT_STORE)) {
+            return await new Promise((res) => {
+                const tx = ldb.transaction(LOCAL_VAULT_STORE, "readonly");
+                const r = tx.objectStore(LOCAL_VAULT_STORE).get(mediaRef);
+                r.onsuccess = () => {
+                    const blob = r.result?.blob;
+                    if (!blob) return res("");
+                    if (activeBlobUrl) { try { URL.revokeObjectURL(activeBlobUrl); } catch (_) {} }
+                    activeBlobUrl = URL.createObjectURL(blob);
+                    res(activeBlobUrl);
+                };
+                r.onerror = () => res("");
+            });
+        }
+        return "";
+    }
+
+    function readCatalogFromStorage() {
+        const keys = ['zozen_r2_videos_cache', 'app_videos', 'all_published_videos', 'publishedVideos'];
+        const list = [];
+        for (const k of keys) {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(k) || '[]');
+                if (Array.isArray(parsed)) list.push(...parsed);
+            } catch (_) {}
+        }
+        try {
+            const session = JSON.parse(localStorage.getItem('zozen_home_session') || '{}');
+            if (Array.isArray(session.displayedVideos)) list.push(...session.displayedVideos);
+        } catch (_) {}
+
+        const seen = new Set();
+        return list.map(normalizeVideo).filter(Boolean).filter((v) => {
+            const sig = String(v.id || v.url || v.title);
+            if (seen.has(sig)) return false;
+            seen.add(sig);
+            return true;
+        });
+    }
 
     function isUserLoggedIn() {
-        const currentUser = JSON.parse(localStorage.getItem('currentUser'));
-        return currentUser && currentUser.userName && currentUser.userName !== "مستخدم حالي";
+        const currentUser = JSON.parse(localStorage.getItem('currentUser') || 'null');
+        return Boolean(currentUser && (currentUser.userName || currentUser.username || currentUser.email) && currentUser.userName !== "مستخدم حالي");
     }
 
     function showAuthModal(message) {
@@ -296,12 +318,48 @@
         }
     }
 
-    function initPlayer() {
-        currentVideo = JSON.parse(localStorage.getItem('selectedVideo'));
-        viewCountedForCurrentSession = false; // إعادة تعيين عند تحميل فيديو جديد
-        
+    async function initPlayer() {
+        const params = new URLSearchParams(location.search);
+        const paramId = params.get('id');
+        const paramUrl = params.get('url');
+
+        catalogVideos = readCatalogFromStorage();
+
+        let selected = null;
+        for (const k of ['zozen_selected_video', 'selectedVideo']) {
+            try {
+                const raw = JSON.parse(localStorage.getItem(k) || 'null');
+                if (raw) { selected = normalizeVideo(raw); break; }
+            } catch (_) {}
+        }
+
+        if ((!selected || !selected.url) && paramId) {
+            selected = catalogVideos.find(v => String(v.id) === String(paramId)) || selected;
+        }
+
+        if ((!selected || !selected.url) && paramId) {
+            try {
+                const res = await fetch(WORKER_VIDEOS_URL, { cache: 'no-store' });
+                if (res.ok) {
+                    const payload = await res.json();
+                    const arr = Array.isArray(payload) ? payload : (payload.items || payload.videos || payload.data || []);
+                    const remoteList = arr.map(normalizeVideo).filter(Boolean);
+                    if (remoteList.length) catalogVideos = remoteList;
+                    selected = remoteList.find(v => String(v.id) === String(paramId)) || selected;
+                }
+            } catch (_) {}
+        }
+
+        if (paramUrl) {
+            const decoded = decodeURIComponent(paramUrl);
+            selected = { ...(selected || {}), url: decoded, id: paramId || selected?.id || safeKey(decoded) };
+        }
+
+        currentVideo = selected;
+        viewCountedForCurrentSession = false;
+
         if (currentVideo) {
-            renderMainVideo(currentVideo);
+            await renderMainVideo(currentVideo);
         } else {
             document.getElementById('mainVideoTitle').innerText = "لم يتم اختيار فيديو لتشغيله.";
         }
@@ -313,65 +371,79 @@
         window.location.href = `jndfsl.html?account=${encodeURIComponent(accountName)}&username=${encodeURIComponent(userName)}`;
     }
 
-    function renderMainVideo(video) {
+    function showPlayerError(msg) {
+        const el = document.getElementById('playerError');
+        el.textContent = msg;
+        el.style.display = 'block';
+    }
+
+    function clearPlayerError() {
+        const el = document.getElementById('playerError');
+        el.textContent = '';
+        el.style.display = 'none';
+    }
+
+    async function renderMainVideo(video) {
+        clearPlayerError();
         const player = document.getElementById('mainVideoPlayer');
-        player.src = video.url;
-        player.play().catch(() => {});
+
+        let src = video.url || '';
+        if (!src && video.mediaRef) {
+            src = await getVaultSrc(video.mediaRef);
+        }
+
+        player.onerror = () => {
+            const code = player.error?.code;
+            showPlayerError(`تعذر تشغيل الفيديو (رمز: ${code || 'غير معروف'}). تحقق من صلاحية الرابط العام أو CORS في Cloudflare R2.`);
+        };
+
+        if (src) {
+            player.src = src;
+            player.load();
+            player.play().catch(() => {});
+        } else {
+            showPlayerError("لا يوجد رابط فيديو صالح لهذا المقطع.");
+        }
 
         document.getElementById('mainVideoTitle').innerText = video.title || 'بدون عنوان';
         document.getElementById('mainVideoViews').innerText = video.views || 0;
         document.getElementById('mainUserName').innerText = video.userName || 'مستخدم';
         document.getElementById('mainAccountName').innerText = video.accountName || '';
-        
-        const accountImgUrl = video.accountImg || 'https://via.placeholder.com/50/orange/white?text=User';
-        document.getElementById('mainAccountImg').src = accountImgUrl;
+
+        const fallbackAvatar = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='64' height='64' rx='32' fill='%23ff6600'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' fill='white' font-size='24' font-family='sans-serif'%3EU%3C/text%3E%3C/svg%3E";
+        document.getElementById('mainAccountImg').src = video.accountImg || fallbackAvatar;
 
         document.getElementById('accountLinkContainer').onclick = function() {
             goToProfile(video.accountName || '', video.userName || 'مستخدم');
         };
 
+        const vidKey = String(video.id || video.url || video.title);
         const likeBtn = document.getElementById('likeButton');
-        const currentUserData = JSON.parse(localStorage.getItem('currentUser')) || {};
-        const currentViewer = currentUserData.userName || video.userName || 'مستخدم'; 
-        
-        const videoLikesKey = `likes_${btoa(video.url)}`;
-        let likedUsers = JSON.parse(localStorage.getItem(videoLikesKey)) || [];
+        const currentUserData = JSON.parse(localStorage.getItem('currentUser') || '{}');
+        const currentViewer = currentUserData.userName || currentUserData.username || 'مستخدم';
 
-        if (likedUsers.includes(currentViewer)) {
-            likeBtn.classList.add('liked');
-        } else {
-            likeBtn.classList.remove('liked');
-        }
-
+        const videoLikesKey = `likes_${safeKey(vidKey)}`;
+        const likedUsers = JSON.parse(localStorage.getItem(videoLikesKey) || '[]');
+        likeBtn.classList.toggle('liked', likedUsers.includes(currentViewer));
         document.getElementById('likeCount').innerText = video.likes || 0;
-        loadComments(video.url);
+
+        loadComments(vidKey);
     }
 
-    // دالة فحص تخطي 4 ثوانٍ واحتساب المشاهدة (مع منع التكرار من نفس الشبكة/المتصفح)
     function checkViewTime() {
         const player = document.getElementById('mainVideoPlayer');
         if (!currentVideo || viewCountedForCurrentSession) return;
 
-        // مفتاح أمان محلي خاص بهذا الفيديو لمنع تكرار المشاهدة الوهمية من نفس المتصفح
-        const viewedStorageKey = `viewed_session_${btoa(currentVideo.url)}`;
-        const hasViewedBefore = sessionStorage.getItem(viewedStorageKey);
-
-        // إذا تجاوز الفيديو 4 ثوانٍ ولم يتم احتسابها في هذه الجلسة أو المتصفح
-        if (player.currentTime >= 4 && !hasViewedBefore) {
+        const vidKey = String(currentVideo.id || currentVideo.url || currentVideo.title);
+        const viewedStorageKey = `viewed_session_${safeKey(vidKey)}`;
+        if (player.currentTime >= 4 && !sessionStorage.getItem(viewedStorageKey)) {
             viewCountedForCurrentSession = true;
             sessionStorage.setItem(viewedStorageKey, 'true');
 
-            // تحديث عدد المشاهدات محلياً وفقط في التخزين العام للمنصة
-            currentVideo.views = (parseInt(currentVideo.views) || 0) + 1;
+            currentVideo.views = (parseInt(currentVideo.views, 10) || 0) + 1;
             document.getElementById('mainVideoViews').innerText = currentVideo.views;
-
-            // تحديث التخزين المؤقت للفيديو المختار
+            localStorage.setItem('zozen_selected_video', JSON.stringify(currentVideo));
             localStorage.setItem('selectedVideo', JSON.stringify(currentVideo));
-
-            // تحديث قاعدة بيانات الفيديوهات العامة لترى كل الأجهزة والناس التحديث
-            let allVideos = JSON.parse(localStorage.getItem('app_videos')) || [];
-            allVideos = allVideos.map(v => v.url === currentVideo.url ? { ...v, views: currentVideo.views } : v);
-            localStorage.setItem('app_videos', JSON.stringify(allVideos));
         }
     }
 
@@ -380,97 +452,98 @@
             showAuthModal('يجب ان تنشئ حساب لكي تتمكن من الإعجاب.');
             return;
         }
-
         if (!currentVideo) return;
 
         const likeBtn = document.getElementById('likeButton');
         const likeCountSpan = document.getElementById('likeCount');
-        let currentLikes = parseInt(likeCountSpan.innerText);
-        
-        const currentUserData = JSON.parse(localStorage.getItem('currentUser')) || {};
-        const currentViewer = currentUserData.userName || 'مستخدم';
-        
-        const videoLikesKey = `likes_${btoa(currentVideo.url)}`;
-        let likedUsers = JSON.parse(localStorage.getItem(videoLikesKey)) || [];
+        let currentLikes = parseInt(likeCountSpan.innerText, 10) || 0;
+
+        const currentUserData = JSON.parse(localStorage.getItem('currentUser') || '{}');
+        const currentViewer = currentUserData.userName || currentUserData.username || 'مستخدم';
+
+        const vidKey = String(currentVideo.id || currentVideo.url || currentVideo.title);
+        const videoLikesKey = `likes_${safeKey(vidKey)}`;
+        let likedUsers = JSON.parse(localStorage.getItem(videoLikesKey) || '[]');
 
         if (likeBtn.classList.contains('liked')) {
             likeBtn.classList.remove('liked');
             currentLikes = Math.max(0, currentLikes - 1);
-            likedUsers = likedUsers.filter(user => user !== currentViewer);
+            likedUsers = likedUsers.filter(u => u !== currentViewer);
         } else {
             likeBtn.classList.add('liked');
             currentLikes++;
-            if (!likedUsers.includes(currentViewer)) {
-                likedUsers.push(currentViewer);
-            }
+            if (!likedUsers.includes(currentViewer)) likedUsers.push(currentViewer);
         }
-        
+
         likeCountSpan.innerText = currentLikes;
         localStorage.setItem(videoLikesKey, JSON.stringify(likedUsers));
-
         currentVideo.likes = currentLikes;
-        localStorage.setItem('selectedVideo', JSON.stringify(currentVideo));
-        
-        const allVideos = JSON.parse(localStorage.getItem('app_videos')) || [];
-        const updatedVideos = allVideos.map(v => v.url === currentVideo.url ? { ...v, likes: currentLikes } : v);
-        localStorage.setItem('app_videos', JSON.stringify(updatedVideos));
+        localStorage.setItem('zozen_selected_video', JSON.stringify(currentVideo));
     }
 
     function renderSuggestions() {
         const suggestionsGrid = document.getElementById('suggestionsGrid');
-        const allVideos = JSON.parse(localStorage.getItem('app_videos')) || [];
+        const currentId = String(currentVideo?.id || '');
+        const currentUrl = String(currentVideo?.url || '');
 
-        const suggestedVideos = allVideos.filter(v => v.url !== (currentVideo ? currentVideo.url : ''));
+        const suggestedVideos = catalogVideos.filter(v =>
+            (currentId && String(v.id) !== currentId) || (!currentId && String(v.url) !== currentUrl)
+        );
 
-        if (suggestedVideos.length === 0) {
+        if (!suggestedVideos.length) {
             suggestionsGrid.innerHTML = "<p style='color: #999; font-size: 14px;'>لا توجد مقترحات أخرى.</p>";
             return;
         }
 
-        suggestionsGrid.innerHTML = suggestedVideos.map((v) => {
+        suggestionsGrid.innerHTML = suggestedVideos.slice(0, 12).map((v, i) => {
+            const thumb = v.thumbnail || v.url || '';
+            const isImg = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(thumb);
+            const mediaHtml = isImg
+                ? `<img class="suggested-thumb" src="${escapeHtml(thumb)}" alt="" loading="lazy">`
+                : `<video class="suggested-thumb" src="${escapeHtml(thumb)}" muted preload="metadata"></video>`;
             return `
-                <div class="suggested-card" onclick='playSuggestedVideo(${JSON.stringify(v).replace(/'/g, "&#39;")})'>
-                    <video class="suggested-thumb" src="${v.url}" muted preload="metadata"></video>
+                <div class="suggested-card" data-sug-index="${i}">
+                    ${mediaHtml}
                     <div class="suggested-info">
-                        <span class="suggested-video-title">${v.title || 'بدون عنوان'}</span>
-                        <span class="suggested-meta">
-                            <i class="fas fa-user" style="font-size: 10px;"></i> ${v.userName || 'مستخدم'}
-                        </span>
+                        <span class="suggested-video-title">${escapeHtml(v.title || 'بدون عنوان')}</span>
+                        <span class="suggested-meta"><i class="fas fa-user" style="font-size: 10px;"></i> ${escapeHtml(v.userName || 'مستخدم')}</span>
                     </div>
                 </div>
             `;
         }).join('');
+
+        suggestionsGrid.querySelectorAll('.suggested-card').forEach((card, i) => {
+            card.addEventListener('click', () => playSuggestedVideo(suggestedVideos[i]));
+        });
     }
 
-    function playSuggestedVideo(videoObject) {
+    async function playSuggestedVideo(videoObject) {
         currentVideo = videoObject;
         viewCountedForCurrentSession = false;
+        localStorage.setItem('zozen_selected_video', JSON.stringify(videoObject));
         localStorage.setItem('selectedVideo', JSON.stringify(videoObject));
-        renderMainVideo(videoObject);
+        await renderMainVideo(videoObject);
         renderSuggestions();
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function loadComments(videoUrl) {
-        const allComments = JSON.parse(localStorage.getItem('app_comments')) || {};
-        const videoComments = allComments[videoUrl] || [];
-        
+    function loadComments(videoKey) {
+        const allComments = JSON.parse(localStorage.getItem('app_comments') || '{}');
+        const videoComments = allComments[videoKey] || [];
         document.getElementById('commentsCount').innerText = videoComments.length;
         const commentsList = document.getElementById('commentsList');
 
-        if (videoComments.length === 0) {
-            commentsList.innerHTML = "<p id='noCommentsText' style='color: #999; font-size: 14px;'>لا توجد تعليقات بعد. كن أول من يعلق!</p>";
+        if (!videoComments.length) {
+            commentsList.innerHTML = "<p style='color: #999; font-size: 14px;'>لا توجد تعليقات بعد. كن أول من يعلق!</p>";
             return;
         }
 
         commentsList.innerHTML = videoComments.slice().reverse().map(c => `
             <div class="comment-card">
-                <img class="comment-user-img" src="${c.userImg}" alt="avatar" onclick="goToProfile('${c.accountName}', '${c.userName}')">
+                <img class="comment-user-img" src="${escapeHtml(c.userImg || '')}" alt="avatar">
                 <div class="comment-content">
-                    <div class="comment-user-meta" onclick="goToProfile('${c.accountName}', '${c.userName}')">
-                        ${c.userName} <span style="color:#777;">(${c.accountName})</span> <span>منذ قليل</span>
-                    </div>
-                    <div class="comment-text-body">${c.text}</div>
+                    <div class="comment-user-meta">${escapeHtml(c.userName || 'مستخدم')} <span>${escapeHtml(c.accountName || '')}</span> <span>منذ قليل</span></div>
+                    <div class="comment-text-body">${escapeHtml(c.text || '')}</div>
                 </div>
             </div>
         `).join('');
@@ -481,33 +554,29 @@
             showAuthModal('يجب ان تنشئ حساب لكي تتمكن تكتب تعليقات.');
             return;
         }
-
         const input = document.getElementById('newCommentInput');
         const commentText = input.value.trim();
-        
         if (!commentText || !currentVideo) return;
 
-        const currentUserData = JSON.parse(localStorage.getItem('currentUser')) || {};
+        const currentUserData = JSON.parse(localStorage.getItem('currentUser') || '{}');
+        const vidKey = String(currentVideo.id || currentVideo.url || currentVideo.title);
 
         const newComment = {
             text: commentText,
-            userName: currentUserData.userName || "مستخدم حالي",
+            userName: currentUserData.userName || currentUserData.username || "مستخدم حالي",
             accountName: currentUserData.accountName || "@user",
-            userImg: currentUserData.userImg || "https://via.placeholder.com/50/orange/white?text=Me",
-            timestamp: new Date().getTime()
+            userImg: currentUserData.userImg || "",
+            timestamp: Date.now()
         };
 
-        const allComments = JSON.parse(localStorage.getItem('app_comments')) || {};
-        if (!allComments[currentVideo.url]) {
-            allComments[currentVideo.url] = [];
-        }
-        
-        allComments[currentVideo.url].push(newComment);
+        const allComments = JSON.parse(localStorage.getItem('app_comments') || '{}');
+        if (!allComments[vidKey]) allComments[vidKey] = [];
+        allComments[vidKey].push(newComment);
         localStorage.setItem('app_comments', JSON.stringify(allComments));
 
         input.value = '';
-        loadComments(currentVideo.url);
+        loadComments(vidKey);
     }
-</script>
+    </script>
 </body>
 </html>
