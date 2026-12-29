@@ -418,6 +418,12 @@
             display: flex;
             align-items: center;
             gap: 5px;
+            flex-wrap: wrap;
+        }
+        .handle-pill {
+            color: var(--accent-color);
+            font-weight: 700;
+            direction: ltr;
         }
         .shorts-empty {
             width: 100%;
@@ -524,6 +530,7 @@
             display: flex;
             align-items: center;
             gap: 6px;
+            flex-wrap: wrap;
             pointer-events: none;
         }
 
@@ -704,7 +711,9 @@
     <script>
         const SUPABASE_URL = "https://lzvtnfdgynwczrkwlwhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6dnRuZmRneW53Y3pya3dsd2hmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNDIxMTEsImV4cCI6MjEwNDcxODExMX0.w2hNlJ4SszyMBkUVjr1qiWNTTPxHMHkM9YOFtVP-pVI";
-        const WORKER_VIDEOS_URL = "https://flat-poetry-fc5c.mustasrnnnl15690553.workers.dev/videos";
+        const WORKER_BASE_URL = "https://flat-poetry-fc5c.mustasrnnnl15690553.workers.dev";
+        const WORKER_VIDEOS_URL = `${WORKER_BASE_URL}/videos`;
+        const R2_PUBLIC_BASE = "https://pub-3d64b393e9a04709938c28bfcd7e7959.r2.dev";
         const R2_INDEX_CACHE_KEY = "zozen_r2_videos_cache";
         const VIDEOS_CHANNEL_NAME = "zozen_videos_channel";
         const SESSION_STORAGE_KEY = "zozen_home_session";
@@ -721,6 +730,7 @@
         let userVector = [0, 0, 0, 0, 0];
         let displayedVideos = [];
         let displayedShorts = [];
+        let accountDirectory = new Map();
         let isSelectingVideo = false;
         const activeVaultObjectUrls = new Set();
 
@@ -729,6 +739,151 @@
         }[ch]));
 
         const isSafeMediaUrl = (url = '') => /^(https?:\/\/|blob:|data:video\/|data:image\/|\.{0,2}\/)/i.test(String(url).trim());
+
+        function normalizeHandle(rawHandle = '') {
+            const clean = String(rawHandle || '').trim().replace(/^@+/, '').replace(/\s+/g, '');
+            return clean ? `@${clean}` : '';
+        }
+
+        function registerAccountEntry(directory, rawAccount) {
+            if (!rawAccount || typeof rawAccount !== 'object') return;
+            const id = String(rawAccount.id || rawAccount.user_id || rawAccount.uid || rawAccount.email || '').trim();
+            const rawUsername = String(
+                rawAccount.username ||
+                rawAccount.user_name ||
+                rawAccount.handle ||
+                rawAccount.account_handle ||
+                rawAccount.accountName ||
+                ''
+            ).trim();
+            const displayName = String(
+                rawAccount.display_name ||
+                rawAccount.full_name ||
+                rawAccount.name ||
+                rawAccount.userName ||
+                rawAccount.author ||
+                rawUsername ||
+                ''
+            ).trim();
+            const handle = normalizeHandle(rawUsername || displayName);
+            const avatar = String(rawAccount.avatar || rawAccount.userImg || rawAccount.accountImg || rawAccount.photo_url || '').trim();
+
+            const entry = {
+                id,
+                displayName: displayName || handle || 'Zozen Creator',
+                username: rawUsername.replace(/^@+/, ''),
+                handle,
+                avatar
+            };
+
+            const keys = [id, rawUsername.toLowerCase(), handle.toLowerCase(), displayName.toLowerCase()].filter(Boolean);
+            keys.forEach((k) => {
+                const prev = directory.get(k);
+                directory.set(k, {
+                    id: entry.id || prev?.id || '',
+                    displayName: entry.displayName || prev?.displayName || 'Zozen Creator',
+                    username: entry.username || prev?.username || '',
+                    handle: entry.handle || prev?.handle || '',
+                    avatar: entry.avatar || prev?.avatar || ''
+                });
+            });
+        }
+
+        function buildAccountDirectory(remotePosts = []) {
+            const dir = new Map();
+            const singleKeys = ['currentUser', 'zeno_current_user', 'zeno_session_backup', 'zozen_v2_profile', 'zozen_profile'];
+
+            singleKeys.forEach((key) => {
+                try {
+                    const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+                    if (parsed && typeof parsed === 'object') {
+                        registerAccountEntry(dir, parsed);
+                        if (parsed.user && typeof parsed.user === 'object') registerAccountEntry(dir, parsed.user);
+                        if (parsed.profile && typeof parsed.profile === 'object') registerAccountEntry(dir, parsed.profile);
+                    }
+                } catch (_) {}
+            });
+
+            const listKeys = ['zozen_accounts_registry', 'zozen_users', 'accounts', 'users'];
+            listKeys.forEach((key) => {
+                try {
+                    const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+                    if (Array.isArray(parsed)) {
+                        parsed.forEach((acc) => registerAccountEntry(dir, acc));
+                    } else if (parsed && typeof parsed === 'object') {
+                        Object.values(parsed).forEach((acc) => registerAccountEntry(dir, acc));
+                    }
+                } catch (_) {}
+            });
+
+            (Array.isArray(remotePosts) ? remotePosts : []).forEach((row) => {
+                if (!row || typeof row !== 'object') return;
+                registerAccountEntry(dir, {
+                    id: row.author_id || row.user_id || row.owner_id || '',
+                    username: row.username || row.user_name || row.handle || row.account_handle || row.accountName || '',
+                    display_name: row.author_name || row.display_name || row.author || row.userName || '',
+                    avatar: row.author_avatar || row.avatar || row.userImg || row.accountImg || ''
+                });
+            });
+
+            return dir;
+        }
+
+        function resolveVideoAttribution(row, directory = accountDirectory) {
+            const candidates = [
+                row?.author_id,
+                row?.user_id,
+                row?.owner_id,
+                row?.username,
+                row?.user_name,
+                row?.handle,
+                row?.account_handle,
+                row?.accountName,
+                row?.author,
+                row?.userName
+            ].map((v) => String(v || '').trim().toLowerCase()).filter(Boolean);
+
+            let matched = null;
+            for (const key of candidates) {
+                if (directory.has(key)) {
+                    matched = directory.get(key);
+                    break;
+                }
+            }
+
+            const rawDisplay = String(
+                row?.author_name ||
+                row?.display_name ||
+                row?.author ||
+                row?.userName ||
+                matched?.displayName ||
+                ''
+            ).trim();
+
+            const rawHandle = String(
+                row?.username ||
+                row?.user_name ||
+                row?.handle ||
+                row?.account_handle ||
+                row?.accountName ||
+                matched?.username ||
+                matched?.handle ||
+                ''
+            ).trim();
+
+            const handle = normalizeHandle(rawHandle);
+            const author = rawDisplay || handle || 'Zozen Studio';
+            const avatar = String(row?.author_avatar || row?.avatar || row?.userImg || row?.accountImg || matched?.avatar || '').trim();
+
+            return {
+                author,
+                userName: author,
+                username: handle.replace(/^@+/, ''),
+                handle,
+                accountName: handle,
+                accountImg: avatar
+            };
+        }
 
         function resolveVideoRef(row) {
             return row?.media_ref || row?.mediaRef || row?.local_id || row?.storage_key || "";
@@ -767,6 +922,11 @@
                         id: v.id,
                         title: v.title,
                         author: v.author,
+                        userName: v.userName || v.author,
+                        username: v.username || '',
+                        handle: v.handle || '',
+                        accountName: v.accountName || v.handle || '',
+                        accountImg: v.accountImg || '',
                         url: v.url || v.video_url || '',
                         video_url: v.video_url || v.url || '',
                         mediaRef: resolveVideoRef(v),
@@ -1097,6 +1257,14 @@
             }
         }
 
+        function renderAttributionMarkup(post) {
+            const attr = resolveVideoAttribution(post);
+            const safeAuthor = escapeHtml(attr.author);
+            const showHandle = attr.handle && attr.handle.toLowerCase() !== attr.author.toLowerCase();
+            const handleHtml = showHandle ? `<span class="handle-pill">${escapeHtml(attr.handle)}</span>` : '';
+            return `<i class="fas fa-user"></i><span>${safeAuthor}</span>${handleHtml}`;
+        }
+
         function renderShortsLine(shortsList) {
             const track = document.getElementById('shortsTrack');
             if (!track) return;
@@ -1112,7 +1280,6 @@
             let html = '';
             activeShorts.forEach((post, i) => {
                 const safeTitle = escapeHtml(post.title || 'Short Zozen');
-                const safeAuthor = escapeHtml(post.author || 'User');
                 const safeId = escapeHtml(post.id ?? i);
                 const safeMediaRef = escapeHtml(resolveVideoRef(post));
                 const durationId = `short_dur_${i}_${String(post.id ?? i).replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -1135,10 +1302,7 @@
                         </div>
                         <div class="short-meta">
                             <span class="short-title">${safeTitle}</span>
-                            <div class="short-author">
-                                <i class="fas fa-user"></i>
-                                <span>${safeAuthor}</span>
-                            </div>
+                            <div class="short-author">${renderAttributionMarkup(post)}</div>
                         </div>
                     </div>
                 `;
@@ -1160,7 +1324,6 @@
                 activeCount++;
                 const idxVal = post.originalIndex !== undefined ? post.originalIndex : i;
                 const safeTitle = escapeHtml(post.title || 'Untitled');
-                const safeAuthor = escapeHtml(post.author || 'User');
                 const safeId = escapeHtml(post.id ?? i);
                 const safeMediaRef = escapeHtml(resolveVideoRef(post));
                 const durationId = `dur_${i}_${String(post.id ?? i).replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -1182,10 +1345,7 @@
                         </div>
                         <div class="video-info-area">
                             <span class="video-title">${safeTitle}</span>
-                            <div class="card-meta">
-                                <i class="fas fa-user"></i>
-                                <span>${safeAuthor}</span>
-                            </div>
+                            <div class="card-meta">${renderAttributionMarkup(post)}</div>
                         </div>
                     </div>
                 `;
@@ -1233,6 +1393,47 @@
             return result;
         }
 
+        function extractWorkerList(payload) {
+            if (Array.isArray(payload)) return payload;
+            if (payload && Array.isArray(payload.items)) return payload.items;
+            if (payload && Array.isArray(payload.videos)) return payload.videos;
+            if (payload && Array.isArray(payload.data)) return payload.data;
+            return [];
+        }
+
+        function normalizeWorkerVideo(row, idx = 0, directory = accountDirectory) {
+            if (!row || typeof row !== 'object') return null;
+            const rawKey = String(row.storage_key || row.key || row.object_key || '').replace(/^\/+/, '');
+            const rawUrl = String(
+                row.url ||
+                row.video_url ||
+                row.r2_url ||
+                row.stream_url ||
+                (rawKey ? `${R2_PUBLIC_BASE}/${rawKey}` : '')
+            ).trim();
+
+            const attr = resolveVideoAttribution(row, directory);
+
+            return {
+                ...row,
+                id: row.id ?? row.video_id ?? rawKey ?? `r2_${idx}`,
+                title: String(row.title || row.name || 'Untitled').trim(),
+                author: attr.author,
+                userName: attr.userName,
+                username: attr.username,
+                handle: attr.handle,
+                accountName: attr.accountName,
+                accountImg: attr.accountImg,
+                url: rawUrl,
+                video_url: rawUrl,
+                storage_key: rawKey || row.storage_key || '',
+                thumbnail: row.thumbnail || row.thumbnail_url || row.poster || '',
+                duration: row.duration ?? '',
+                is_buried: Boolean(row.is_buried),
+                originalIndex: idx
+            };
+        }
+
         window.addEventListener("DOMContentLoaded", async () => {
             bindSearchNavigation();
             bindSidebarAccountNavigation();
@@ -1257,11 +1458,13 @@
             }
 
             syncProfileLinks();
+            accountDirectory = buildAccountDirectory();
 
             const cachedCombined = dedupePosts([
                 ...(restored && Array.isArray(restored.displayedVideos) ? restored.displayedVideos : []),
                 ...mergeLocalPosts()
-            ]);
+            ]).map((r, i) => normalizeWorkerVideo(r, i, accountDirectory)).filter(Boolean);
+
             if (cachedCombined.length > 0) {
                 displayedVideos = cachedCombined;
                 renderShortsLine(cachedCombined.filter(isShortPost));
@@ -1282,33 +1485,45 @@
 
         async function loadAndProcessVideosFromCloud() {
             const localPosts = mergeLocalPosts();
-            let remotePosts = [];
+            let remoteRaw = [];
 
             try {
-                const res = await fetch(WORKER_VIDEOS_URL, { cache: "no-store" });
+                const res = await fetch(WORKER_VIDEOS_URL, {
+                    method: "GET",
+                    cache: "no-store",
+                    headers: { "Accept": "application/json" }
+                });
                 if (res.ok) {
-                    const data = await res.json();
-                    if (Array.isArray(data)) {
-                        remotePosts = data;
-                        try {
-                            localStorage.setItem(R2_INDEX_CACHE_KEY, JSON.stringify(data.slice(0, 500)));
-                        } catch (_) {}
-                    }
+                    const payload = await res.json();
+                    remoteRaw = extractWorkerList(payload);
                 }
             } catch (_) {}
 
-            const merged = dedupePosts([...remotePosts, ...localPosts]).map((row, idx) => ({
+            accountDirectory = buildAccountDirectory(remoteRaw);
+
+            const remotePosts = remoteRaw
+                .map((r, i) => normalizeWorkerVideo(r, i, accountDirectory))
+                .filter(Boolean);
+
+            if (remotePosts.length > 0) {
+                try {
+                    localStorage.setItem(R2_INDEX_CACHE_KEY, JSON.stringify(remotePosts.slice(0, 500)));
+                } catch (_) {}
+            }
+
+            const normalizedLocal = localPosts
+                .map((r, i) => normalizeWorkerVideo(r, i, accountDirectory))
+                .filter(Boolean);
+
+            const merged = dedupePosts([...remotePosts, ...normalizedLocal]).map((row, idx) => ({
                 ...row,
-                id: row.id ?? `r2_${idx}`,
-                url: row.url || row.video_url || '',
-                video_url: row.video_url || row.url || '',
                 originalIndex: idx
             }));
 
             const scored = merged
                 .filter(p => !p.is_buried)
                 .map((post) => {
-                    const vec = textToVector(`${post.title || ''} ${post.author || ''}`);
+                    const vec = textToVector(`${post.title || ''} ${post.author || ''} ${post.handle || ''}`);
                     const sim = calculateCosineSimilarity(userVector, vec);
                     return { ...post, score: sim };
                 });
