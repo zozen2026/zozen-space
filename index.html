@@ -925,6 +925,7 @@
         function getProfileTargetUrl() { return hasActiveAccount() ? 'profile2.html' : 'profile.html'; }
         function getBellTargetUrl() { return hasActiveAccount() ? 'bell2.html' : 'bell.html'; }
         function getCreateTargetUrl() { return hasActiveAccount() ? 'create2.html' : 'create.html'; }
+        function getLongVideoTargetUrl() { return hasActiveAccount() ? 'v2.html' : 'v.html'; }
 
         function renderAccountBanner() {
             const bannerText = document.getElementById('accountBannerText');
@@ -1014,10 +1015,13 @@
                     localStorage.setItem('zozen_selected_video', JSON.stringify(post));
                     saveHomeSession({ selectedVideo: post });
                 } catch (_) {}
-                const targetUrl = post.url || post.video_url;
-                if (targetUrl && isSafeMediaUrl(targetUrl)) {
-                    window.location.href = `watch.html?id=${encodeURIComponent(post.id ?? index)}&url=${encodeURIComponent(targetUrl)}`;
-                }
+                const targetPage = getLongVideoTargetUrl();
+                const targetUrl = post.url || post.video_url || '';
+                const params = new URLSearchParams();
+                if (post.id !== undefined && post.id !== null) params.set('id', String(post.id));
+                if (targetUrl && isSafeMediaUrl(targetUrl)) params.set('url', targetUrl);
+                const query = params.toString();
+                window.location.href = query ? `${targetPage}?${query}` : targetPage;
             }
             setTimeout(() => { isSelectingVideo = false; }, 500);
         }
