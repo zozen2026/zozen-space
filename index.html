@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Zozen زوزين</title>
 
-    <!-- SEO & Indexing Identity -->
     <meta name="description" content="Zozen زوزين — منصة فيديو ومحتوى رقمي من Zozen Space و Zozen Studio.">
     <meta name="keywords" content="Zozen زوزين, Zozen, زوزين, Zozen Space, Zozen Studio, Zozen AI">
     <meta name="robots" content="index, follow, max-image-preview:large">
@@ -15,7 +14,6 @@
     <link rel="alternate" hreflang="x-default" href="https://zozen2026.github.io/zozen-space/">
     <meta name="google-site-verification" content="qxArawzoX9K65b1cPGrmwa0QbWotxg9-WIumZE6xuNI">
 
-    <!-- Open Graph -->
     <meta property="og:type" content="website">
     <meta property="og:title" content="Zozen زوزين">
     <meta property="og:description" content="منصة فيديو ومحتوى رقمي من Zozen Space و Zozen Studio.">
@@ -24,7 +22,6 @@
     <meta property="og:locale" content="ar_AR">
     <meta property="og:locale:alternate" content="en_US">
 
-    <!-- Structured Data (JSON-LD) -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -46,7 +43,6 @@
     }
     </script>
 
-    <!-- PWA / Manifest Links -->
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#ff6600">
     <meta name="mobile-web-app-capable" content="yes">
@@ -54,13 +50,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Zozen زوزين">
 
-    <!-- Bolt Logo Favicon & Apple Touch Icon -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ff6600'/%3E%3Cpath d='M294 84L138 282h104l-24 146 156-198H270l24-146z' fill='%23ffffff'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23ff6600'/%3E%3Cpath d='M294 84L138 282h104l-24 146 156-198H270l24-146z' fill='%23ffffff'/%3E%3C/svg%3E">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-
-    <!-- Supabase Library (اختياري للمصادقة فقط) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
@@ -81,503 +74,71 @@
             position: relative;
             min-height: 100vh;
         }
-
-        .sidebar {
-            position: fixed;
-            right: 0;
-            top: 0;
-            height: 100%;
-            width: 80px;
-            background: rgb(255, 255, 255);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding-top: 30px;
-            z-index: 2000;
-            box-shadow: -2px 0 10px rgba(0,0,0,0.1);
-            transition: 0.3s;
-        }
-
-        .sidebar a {
-            margin-bottom: 35px;
-            color: rgb(255, 136, 0);
-            font-size: 26px;
-            text-decoration: none;
-            transition: 0.3s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
+        .sidebar { position: fixed; right: 0; top: 0; height: 100%; width: 80px; background: rgb(255, 255, 255); display: flex; flex-direction: column; align-items: center; padding-top: 30px; z-index: 2000; box-shadow: -2px 0 10px rgba(0,0,0,0.1); transition: 0.3s; }
+        .sidebar a { margin-bottom: 35px; color: rgb(255, 136, 0); font-size: 26px; text-decoration: none; transition: 0.3s; display: flex; align-items: center; justify-content: center; }
         .sidebar a:hover { transform: scale(1.2); color: #ffe0b2; }
-
-        .header-top {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 80px;
-            height: 80px;
-            background: white;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 0 24px;
-            z-index: 500;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
-            transition: 0.3s;
-        }
-
-        .zozen-brand-top {
-            direction: ltr;
-            font-size: 26px;
-            font-weight: 800;
-            letter-spacing: 0.5px;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            user-select: none;
-            flex-shrink: 0;
-        }
+        .header-top { position: fixed; top: 0; left: 0; right: 80px; height: 80px; background: white; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px; z-index: 500; box-shadow: 0 2px 10px rgba(0,0,0,0.05); transition: 0.3s; }
+        .zozen-brand-top { direction: ltr; font-size: 26px; font-weight: 800; letter-spacing: 0.5px; text-decoration: none; display: inline-flex; align-items: center; user-select: none; flex-shrink: 0; }
         .zozen-brand-top .zo-part { color: var(--accent-color); }
         .zozen-brand-top .zen-part { color: var(--success-color); }
-        .zozen-brand-top .ar-part {
-            font-size: 16px;
-            font-weight: 700;
-            color: var(--text-color);
-            margin-right: 8px;
-            direction: rtl;
-        }
-
-        .header-actions {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-shrink: 0;
-        }
-
-        .zozen-bolt-logo {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 42px;
-            height: 42px;
-            border-radius: 12px;
-            overflow: hidden;
-            box-shadow: 0 3px 10px rgba(255, 102, 0, 0.25);
-            flex-shrink: 0;
-        }
-
-        .search-box-wrapper {
-            flex: 1;
-            display: flex;
-            justify-content: center;
-            min-width: 0;
-        }
-
-        .search-box {
-            position: relative;
-            width: 100%;
-            max-width: 320px;
-        }
-        .search-box input {
-            width: 100%;
-            padding: 10px 42px 10px 14px;
-            border: 2px solid orange;
-            border-radius: 50px;
-            outline: none;
-        }
-        .search-box button {
-            position: absolute;
-            right: 14px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: none;
-            border: none;
-            padding: 0;
-            cursor: pointer;
-            color: orange;
-        }
-
-        .profile-fixed-btn {
-            display: inline-flex;
-            justify-content: center;
-            align-items: center;
-            width: 44px;
-            height: 44px;
-            background: #ff6600;
-            border-radius: 50%;
-            flex-shrink: 0;
-            transition: transform 0.2s;
-        }
+        .zozen-brand-top .ar-part { font-size: 16px; font-weight: 700; color: var(--text-color); margin-right: 8px; direction: rtl; }
+        .header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+        .zozen-bolt-logo { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 12px; overflow: hidden; box-shadow: 0 3px 10px rgba(255, 102, 0, 0.25); flex-shrink: 0; }
+        .search-box-wrapper { flex: 1; display: flex; justify-content: center; min-width: 0; }
+        .search-box { position: relative; width: 100%; max-width: 320px; }
+        .search-box input { width: 100%; padding: 10px 42px 10px 14px; border: 2px solid orange; border-radius: 50px; outline: none; }
+        .search-box button { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: none; border: none; padding: 0; cursor: pointer; color: orange; }
+        .profile-fixed-btn { display: inline-flex; justify-content: center; align-items: center; width: 44px; height: 44px; background: #ff6600; border-radius: 50%; flex-shrink: 0; transition: transform 0.2s; }
         .profile-fixed-btn:hover { transform: scale(1.06); }
-        .profile-fixed-btn svg {
-            width: 24px;
-            height: 24px;
-            fill: white;
-        }
-
-        .cta-banner-wrap {
-            padding: 108px 100px 0 40px;
-            direction: rtl;
-        }
-        .cta-banner-card {
-            background: #ffffff;
-            border-radius: 18px;
-            padding: 18px 22px;
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.07);
-            border-right: 5px solid var(--accent-color);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            flex-wrap: wrap;
-        }
-        .cta-banner-text {
-            margin: 0;
-            font-size: 16px;
-            font-weight: 700;
-            color: #222222;
-            line-height: 1.7;
-        }
-        .cta-banner-sub {
-            display: block;
-            font-size: 13px;
-            font-weight: 500;
-            color: #666666;
-            margin-top: 2px;
-        }
-        .cta-banner-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            background: var(--accent-color);
-            color: #ffffff;
-            text-decoration: none;
-            font-weight: 700;
-            font-size: 15px;
-            padding: 11px 22px;
-            border-radius: 999px;
-            border: none;
-            cursor: pointer;
-            transition: transform 0.2s, background 0.2s;
-            white-space: nowrap;
-        }
-        .cta-banner-btn:hover {
-            background: #e65c00;
-            transform: translateY(-1px);
-        }
-
-        .shorts-section-wrap {
-            padding: 22px 100px 4px 40px;
-            direction: rtl;
-        }
-        .shorts-section-card {
-            background: #ffffff;
-            border-radius: 18px;
-            padding: 16px 18px 18px;
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
-            border-top: 4px solid var(--accent-color);
-        }
-        .shorts-section-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 14px;
-            flex-wrap: wrap;
-        }
-        .shorts-section-title {
-            margin: 0;
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 18px;
-            font-weight: 800;
-            color: #1f2937;
-        }
-        .shorts-badge {
-            background: #fff3eb;
-            color: var(--accent-color);
-            border: 1px solid rgba(255, 102, 0, 0.25);
-            font-size: 12px;
-            font-weight: 700;
-            padding: 3px 10px;
-            border-radius: 999px;
-            direction: ltr;
-        }
-        .shorts-header-links {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-        .shorts-add-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 13px;
-            font-weight: 700;
-            color: var(--accent-color);
-            text-decoration: none;
-            padding: 6px 12px;
-            border-radius: 999px;
-            background: #fff7f2;
-        }
-        .shorts-add-link:hover {
-            background: #ffedd5;
-        }
-        .shorts-track {
-            display: flex;
-            flex-direction: row;
-            gap: 14px;
-            overflow-x: auto;
-            overflow-y: hidden;
-            scroll-snap-type: x mandatory;
-            padding-bottom: 8px;
-            scrollbar-width: thin;
-            scrollbar-color: var(--accent-color) #f3f4f6;
-        }
-        .short-card {
-            flex: 0 0 185px;
-            width: 185px;
-            background: #ffffff;
-            border: 1px solid #eceff3;
-            border-radius: 14px;
-            overflow: hidden;
-            cursor: pointer;
-            scroll-snap-align: start;
-            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
-            display: flex;
-            flex-direction: column;
-        }
-        .short-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.1);
-            border-color: var(--accent-color);
-        }
-        .short-thumb-wrap {
-            position: relative;
-            width: 100%;
-            aspect-ratio: 9 / 16;
-            background: #111827;
-            overflow: hidden;
-        }
-        .short-thumb-wrap img,
-        .short-thumb-wrap video {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-            pointer-events: none;
-        }
-        .short-tag {
-            position: absolute;
-            top: 8px;
-            right: 8px;
-            background: rgba(255, 102, 0, 0.92);
-            color: #ffffff;
-            font-size: 10px;
-            font-weight: 800;
-            letter-spacing: 0.4px;
-            padding: 3px 7px;
-            border-radius: 6px;
-            direction: ltr;
-            pointer-events: none;
-        }
-        .short-duration {
-            position: absolute;
-            bottom: 8px;
-            left: 8px;
-            background: rgba(0, 0, 0, 0.78);
-            color: #ffffff;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 2px 7px;
-            border-radius: 6px;
-            direction: ltr;
-            pointer-events: none;
-        }
-        .short-meta {
-            padding: 10px 12px;
-            text-align: right;
-        }
-        .short-title {
-            display: block;
-            font-size: 13px;
-            font-weight: 700;
-            color: #1f2937;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            margin-bottom: 4px;
-        }
-        .short-author {
-            font-size: 11px;
-            color: #6b7280;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            flex-wrap: wrap;
-        }
-        .handle-pill {
-            color: var(--accent-color);
-            font-weight: 700;
-            direction: ltr;
-        }
-        .shorts-empty {
-            width: 100%;
-            text-align: center;
-            padding: 22px 12px;
-            color: #6b7280;
-            font-size: 14px;
-            background: #f9fafb;
-            border-radius: 12px;
-        }
-
-        .section-heading-row {
-            padding: 22px 100px 0 40px;
-            direction: rtl;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .section-heading-row h2 {
-            margin: 0;
-            font-size: 18px;
-            font-weight: 800;
-            color: #222;
-        }
-
-        .video-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 25px;
-            padding: 16px 100px 40px 40px;
-            direction: rtl;
-        }
-
-        .video-card {
-            background: white;
-            border-radius: 15px;
-            overflow: hidden;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-            border-bottom: 4px solid transparent;
-            display: flex;
-            flex-direction: column;
-            transition: transform 0.3s, border-bottom 0.3s;
-            cursor: pointer;
-            position: relative;
-            z-index: 1;
-        }
-        .video-card:hover {
-            transform: translateY(-5px);
-            border-bottom: 4px solid orange;
-        }
-
-        .thumb-wrapper {
-            position: relative;
-            width: 100%;
-            aspect-ratio: 16 / 9;
-            background: #111827;
-            overflow: hidden;
-        }
-
-        .video-thumb {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-            pointer-events: none;
-        }
-
-        .video-duration-label {
-            position: absolute;
-            bottom: 8px;
-            left: 8px;
-            background: rgba(0, 0, 0, 0.78);
-            color: #ffffff;
-            font-size: 12px;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 6px;
-            direction: ltr;
-            letter-spacing: 0.3px;
-            pointer-events: none;
-        }
-
-        .video-info-area {
-            padding: 14px 16px;
-            flex-grow: 1;
-            text-align: right;
-            pointer-events: none;
-        }
-
-        .video-title {
-            font-weight: bold;
-            color: #333;
-            margin-bottom: 6px;
-            display: block;
-            font-size: 1.05rem;
-            transition: color 0.2s;
-            pointer-events: none;
-        }
+        .profile-fixed-btn svg { width: 24px; height: 24px; fill: white; }
+        .cta-banner-wrap { padding: 108px 100px 0 40px; direction: rtl; }
+        .cta-banner-card { background: #ffffff; border-radius: 18px; padding: 18px 22px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.07); border-right: 5px solid var(--accent-color); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+        .cta-banner-text { margin: 0; font-size: 16px; font-weight: 700; color: #222222; line-height: 1.7; }
+        .cta-banner-sub { display: block; font-size: 13px; font-weight: 500; color: #666666; margin-top: 2px; }
+        .cta-banner-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--accent-color); color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; padding: 11px 22px; border-radius: 999px; border: none; cursor: pointer; transition: transform 0.2s, background 0.2s; white-space: nowrap; }
+        .cta-banner-btn:hover { background: #e65c00; transform: translateY(-1px); }
+        .shorts-section-wrap { padding: 22px 100px 4px 40px; direction: rtl; }
+        .shorts-section-card { background: #ffffff; border-radius: 18px; padding: 16px 18px 18px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06); border-top: 4px solid var(--accent-color); }
+        .shorts-section-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+        .shorts-section-title { margin: 0; display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; color: #1f2937; }
+        .shorts-badge { background: #fff3eb; color: var(--accent-color); border: 1px solid rgba(255, 102, 0, 0.25); font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; direction: ltr; }
+        .shorts-header-links { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .shorts-add-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--accent-color); text-decoration: none; padding: 6px 12px; border-radius: 999px; background: #fff7f2; }
+        .shorts-add-link:hover { background: #ffedd5; }
+        .shorts-track { display: flex; flex-direction: row; gap: 14px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; padding-bottom: 8px; scrollbar-width: thin; scrollbar-color: var(--accent-color) #f3f4f6; }
+        .short-card { flex: 0 0 185px; width: 185px; background: #ffffff; border: 1px solid #eceff3; border-radius: 14px; overflow: hidden; cursor: pointer; scroll-snap-align: start; transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s; display: flex; flex-direction: column; }
+        .short-card:hover { transform: translateY(-4px); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.1); border-color: var(--accent-color); }
+        .short-thumb-wrap { position: relative; width: 100%; aspect-ratio: 9 / 16; background: #111827; overflow: hidden; }
+        .short-thumb-wrap img, .short-thumb-wrap video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+        .short-tag { position: absolute; top: 8px; right: 8px; background: rgba(255, 102, 0, 0.92); color: #ffffff; font-size: 10px; font-weight: 800; letter-spacing: 0.4px; padding: 3px 7px; border-radius: 6px; direction: ltr; pointer-events: none; }
+        .short-duration { position: absolute; bottom: 8px; left: 8px; background: rgba(0, 0, 0, 0.78); color: #ffffff; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; direction: ltr; pointer-events: none; }
+        .short-meta { padding: 10px 12px; text-align: right; }
+        .short-title { display: block; font-size: 13px; font-weight: 700; color: #1f2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+        .short-author { font-size: 11px; color: #6b7280; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+        .handle-pill { color: var(--accent-color); font-weight: 700; direction: ltr; }
+        .shorts-empty { width: 100%; text-align: center; padding: 22px 12px; color: #6b7280; font-size: 14px; background: #f9fafb; border-radius: 12px; }
+        .section-heading-row { padding: 22px 100px 0 40px; direction: rtl; display: flex; align-items: center; justify-content: space-between; }
+        .section-heading-row h2 { margin: 0; font-size: 18px; font-weight: 800; color: #222; }
+        .video-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 25px; padding: 16px 100px 40px 40px; direction: rtl; }
+        .video-card { background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.08); border-bottom: 4px solid transparent; display: flex; flex-direction: column; transition: transform 0.3s, border-bottom 0.3s; cursor: pointer; position: relative; z-index: 1; }
+        .video-card:hover { transform: translateY(-5px); border-bottom: 4px solid orange; }
+        .thumb-wrapper { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #111827; overflow: hidden; }
+        .video-thumb { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+        .video-duration-label { position: absolute; bottom: 8px; left: 8px; background: rgba(0, 0, 0, 0.78); color: #ffffff; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; direction: ltr; letter-spacing: 0.3px; pointer-events: none; }
+        .video-info-area { padding: 14px 16px; flex-grow: 1; text-align: right; pointer-events: none; }
+        .video-title { font-weight: bold; color: #333; margin-bottom: 6px; display: block; font-size: 1.05rem; transition: color 0.2s; pointer-events: none; }
         .video-card:hover .video-title { color: var(--accent-color); }
-
-        .card-meta {
-            color: #666;
-            font-size: 13px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-wrap: wrap;
-            pointer-events: none;
-        }
-
-        .multi-lang-msg {
-            grid-column: span 3;
-            text-align: center;
-            font-size: 18px;
-            color: #333;
-            line-height: 1.8;
-        }
+        .card-meta { color: #666; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+        .multi-lang-msg { grid-column: span 3; text-align: center; font-size: 18px; color: #333; line-height: 1.8; }
         .multi-lang-msg span { display: block; }
         .lang-en { font-weight: bold; direction: ltr; }
         .lang-ar { direction: rtl; color: #555; }
         .lang-ru { direction: ltr; color: #666; }
-
-        .zozen-footer {
-            opacity: 0.65;
-            text-align: center;
-            padding: 16px calc(16px + env(safe-area-inset-bottom, 0px)) 42px;
-            padding-right: 100px;
-            font-size: 13px;
-            color: #4b5563;
-            direction: ltr;
-        }
-
-        .zozen-watermark {
-            position: fixed;
-            bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-            inset-inline: 0;
-            text-align: center;
-            font-size: 12px;
-            letter-spacing: 0.4px;
-            color: rgba(51, 51, 51, 0.35);
-            pointer-events: none;
-            user-select: none;
-            direction: ltr;
-            z-index: 3500;
-        }
+        .zozen-footer { opacity: 0.65; text-align: center; padding: 16px calc(16px + env(safe-area-inset-bottom, 0px)) 42px; padding-right: 100px; font-size: 13px; color: #4b5563; direction: ltr; }
+        .zozen-watermark { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); inset-inline: 0; text-align: center; font-size: 12px; letter-spacing: 0.4px; color: rgba(51, 51, 51, 0.35); pointer-events: none; user-select: none; direction: ltr; z-index: 3500; }
 
         @media (max-width: 768px) {
-            .sidebar {
-                top: auto; bottom: 0; right: 0; left: 0;
-                width: 100%; height: 65px;
-                flex-direction: row; justify-content: space-around;
-                padding-top: 0;
-                padding-bottom: env(safe-area-inset-bottom, 0px);
-            }
+            .sidebar { top: auto; bottom: 0; right: 0; left: 0; width: 100%; height: 65px; flex-direction: row; justify-content: space-around; padding-top: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
             .sidebar a { margin-bottom: 0; font-size: 22px; }
             .header-top { right: 0; height: 65px; padding: 0 12px; left: 0; gap: 8px; }
             .zozen-brand-top { font-size: 20px; }
@@ -596,13 +157,8 @@
             .section-heading-row { padding: 18px 15px 0 15px; }
             .video-grid { grid-template-columns: 1fr !important; padding: 14px 15px 40px 15px; gap: 20px; }
             .multi-lang-msg { grid-column: span 1; }
-            .zozen-footer {
-                padding: 12px 16px calc(92px + env(safe-area-inset-bottom, 0px));
-            }
-            .zozen-watermark {
-                bottom: calc(70px + env(safe-area-inset-bottom, 0px));
-                font-size: 11px;
-            }
+            .zozen-footer { padding: 12px 16px calc(92px + env(safe-area-inset-bottom, 0px)); }
+            .zozen-watermark { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); font-size: 11px; }
         }
     </style>
     <script>
@@ -618,7 +174,6 @@
 </head>
 <body>
 
-    <!-- Sidebar -->
     <div class="sidebar">
         <a href="index.html" title="الرئيسية"><i class="fas fa-house"></i></a>
         <a href="profile.html" id="sidebarProfileLink" title="البروفايل"><i class="fas fa-circle-user"></i></a>
@@ -626,7 +181,6 @@
         <a href="create.html" id="sidebarCreateLink" title="إنشاء"><i class="fas fa-external-link-alt"></i></a>
     </div>
 
-    <!-- Header -->
     <div class="header-top">
         <a href="index.html" class="zozen-brand-top" aria-label="Zozen زوزين">
             <span class="zo-part">Zo</span><span class="zen-part">zen</span><span class="ar-part">زوزين</span>
@@ -634,9 +188,7 @@
 
         <div class="search-box-wrapper">
             <form action="search.html" method="GET" class="search-box" id="searchForm">
-                <button type="submit" aria-label="بحث">
-                    <i class="fas fa-search"></i>
-                </button>
+                <button type="submit" aria-label="بحث"><i class="fas fa-search"></i></button>
                 <input type="text" id="searchInput" name="query" placeholder="Search for a video..." autocomplete="off">
             </form>
         </div>
@@ -654,12 +206,9 @@
         </div>
     </div>
 
-    <!-- المستطيل الأبيض التوجيهي -->
     <div class="cta-banner-wrap">
         <div class="cta-banner-card" id="accountBannerCard">
-            <p class="cta-banner-text" id="accountBannerText">
-                اضغط هنا لإنشاء حساب 👇🏻
-            </p>
+            <p class="cta-banner-text" id="accountBannerText">اضغط هنا لإنشاء حساب 👇🏻</p>
             <a href="aaaa.html" class="cta-banner-btn" id="accountBannerBtn">
                 <i class="fas fa-user-plus"></i>
                 <span>إنشاء حساب</span>
@@ -667,7 +216,6 @@
         </div>
     </div>
 
-    <!-- خط مستقيم مستقل لـ Shorts Zozen -->
     <section class="shorts-section-wrap" aria-label="Shorts Zozen">
         <div class="shorts-section-card">
             <div class="shorts-section-header">
@@ -677,14 +225,8 @@
                     <span class="shorts-badge">SHORT LINE</span>
                 </h2>
                 <div class="shorts-header-links">
-                    <a href="jjjj.html" class="shorts-add-link">
-                        <i class="fas fa-play"></i>
-                        <span>فتح الشورتس</span>
-                    </a>
-                    <a href="tttt2.html" class="shorts-add-link">
-                        <i class="fas fa-plus"></i>
-                        <span>إضافة شورت</span>
-                    </a>
+                    <a href="jjjj.html" class="shorts-add-link"><i class="fas fa-play"></i><span>فتح الشورتس</span></a>
+                    <a href="tttt2.html" class="shorts-add-link"><i class="fas fa-plus"></i><span>إضافة شورت</span></a>
                 </div>
             </div>
             <div class="shorts-track" id="shortsTrack"></div>
@@ -695,15 +237,12 @@
         <h2>أحدث المقاطع</h2>
     </div>
 
-    <!-- Main Video Grid -->
     <div class="video-grid" id="mainGrid"></div>
 
-    <!-- Footer Rights -->
     <footer class="zozen-footer">
         <span>This Zozen from Zozen Studio &copy;</span>
     </footer>
 
-    <!-- Transparent Watermark -->
     <div class="zozen-watermark" aria-hidden="true">
         This Zozen from Zozen Studio &copy;
     </div>
@@ -748,36 +287,12 @@
         function registerAccountEntry(directory, rawAccount) {
             if (!rawAccount || typeof rawAccount !== 'object') return;
             const id = String(rawAccount.id || rawAccount.user_id || rawAccount.uid || rawAccount.email || '').trim();
-            const rawUsername = String(
-                rawAccount.username ||
-                rawAccount.user_name ||
-                rawAccount.handle ||
-                rawAccount.account_handle ||
-                rawAccount.accountName ||
-                ''
-            ).trim();
-            const displayName = String(
-                rawAccount.display_name ||
-                rawAccount.full_name ||
-                rawAccount.name ||
-                rawAccount.userName ||
-                rawAccount.author ||
-                rawUsername ||
-                ''
-            ).trim();
+            const rawUsername = String(rawAccount.username || rawAccount.user_name || rawAccount.handle || rawAccount.account_handle || rawAccount.accountName || '').trim();
+            const displayName = String(rawAccount.display_name || rawAccount.full_name || rawAccount.name || rawAccount.userName || rawAccount.author || rawUsername || '').trim();
             const handle = normalizeHandle(rawUsername || displayName);
             const avatar = String(rawAccount.avatar || rawAccount.userImg || rawAccount.accountImg || rawAccount.photo_url || '').trim();
-
-            const entry = {
-                id,
-                displayName: displayName || handle || 'Zozen Creator',
-                username: rawUsername.replace(/^@+/, ''),
-                handle,
-                avatar
-            };
-
-            const keys = [id, rawUsername.toLowerCase(), handle.toLowerCase(), displayName.toLowerCase()].filter(Boolean);
-            keys.forEach((k) => {
+            const entry = { id, displayName: displayName || handle || 'Zozen Creator', username: rawUsername.replace(/^@+/, ''), handle, avatar };
+            [id, rawUsername.toLowerCase(), handle.toLowerCase(), displayName.toLowerCase()].filter(Boolean).forEach((k) => {
                 const prev = directory.get(k);
                 directory.set(k, {
                     id: entry.id || prev?.id || '',
@@ -791,31 +306,23 @@
 
         function buildAccountDirectory(remotePosts = []) {
             const dir = new Map();
-            const singleKeys = ['currentUser', 'zeno_current_user', 'zeno_session_backup', 'zozen_v2_profile', 'zozen_profile'];
-
-            singleKeys.forEach((key) => {
+            ['currentUser', 'zeno_current_user', 'zeno_session_backup', 'zozen_v2_profile', 'zozen_profile'].forEach((key) => {
                 try {
                     const parsed = JSON.parse(localStorage.getItem(key) || 'null');
                     if (parsed && typeof parsed === 'object') {
                         registerAccountEntry(dir, parsed);
-                        if (parsed.user && typeof parsed.user === 'object') registerAccountEntry(dir, parsed.user);
-                        if (parsed.profile && typeof parsed.profile === 'object') registerAccountEntry(dir, parsed.profile);
+                        if (parsed.user) registerAccountEntry(dir, parsed.user);
+                        if (parsed.profile) registerAccountEntry(dir, parsed.profile);
                     }
                 } catch (_) {}
             });
-
-            const listKeys = ['zozen_accounts_registry', 'zozen_users', 'accounts', 'users'];
-            listKeys.forEach((key) => {
+            ['zozen_accounts_registry', 'zozen_users', 'accounts', 'users'].forEach((key) => {
                 try {
                     const parsed = JSON.parse(localStorage.getItem(key) || '[]');
-                    if (Array.isArray(parsed)) {
-                        parsed.forEach((acc) => registerAccountEntry(dir, acc));
-                    } else if (parsed && typeof parsed === 'object') {
-                        Object.values(parsed).forEach((acc) => registerAccountEntry(dir, acc));
-                    }
+                    if (Array.isArray(parsed)) parsed.forEach((acc) => registerAccountEntry(dir, acc));
+                    else if (parsed && typeof parsed === 'object') Object.values(parsed).forEach((acc) => registerAccountEntry(dir, acc));
                 } catch (_) {}
             });
-
             (Array.isArray(remotePosts) ? remotePosts : []).forEach((row) => {
                 if (!row || typeof row !== 'object') return;
                 registerAccountEntry(dir, {
@@ -825,64 +332,21 @@
                     avatar: row.author_avatar || row.avatar || row.userImg || row.accountImg || ''
                 });
             });
-
             return dir;
         }
 
         function resolveVideoAttribution(row, directory = accountDirectory) {
-            const candidates = [
-                row?.author_id,
-                row?.user_id,
-                row?.owner_id,
-                row?.username,
-                row?.user_name,
-                row?.handle,
-                row?.account_handle,
-                row?.accountName,
-                row?.author,
-                row?.userName
-            ].map((v) => String(v || '').trim().toLowerCase()).filter(Boolean);
-
+            const candidates = [row?.author_id, row?.user_id, row?.owner_id, row?.username, row?.user_name, row?.handle, row?.account_handle, row?.accountName, row?.author, row?.userName].map((v) => String(v || '').trim().toLowerCase()).filter(Boolean);
             let matched = null;
             for (const key of candidates) {
-                if (directory.has(key)) {
-                    matched = directory.get(key);
-                    break;
-                }
+                if (directory.has(key)) { matched = directory.get(key); break; }
             }
-
-            const rawDisplay = String(
-                row?.author_name ||
-                row?.display_name ||
-                row?.author ||
-                row?.userName ||
-                matched?.displayName ||
-                ''
-            ).trim();
-
-            const rawHandle = String(
-                row?.username ||
-                row?.user_name ||
-                row?.handle ||
-                row?.account_handle ||
-                row?.accountName ||
-                matched?.username ||
-                matched?.handle ||
-                ''
-            ).trim();
-
+            const rawDisplay = String(row?.author_name || row?.display_name || row?.author || row?.userName || matched?.displayName || '').trim();
+            const rawHandle = String(row?.username || row?.user_name || row?.handle || row?.account_handle || row?.accountName || matched?.username || matched?.handle || '').trim();
             const handle = normalizeHandle(rawHandle);
             const author = rawDisplay || handle || 'Zozen Studio';
             const avatar = String(row?.author_avatar || row?.avatar || row?.userImg || row?.accountImg || matched?.avatar || '').trim();
-
-            return {
-                author,
-                userName: author,
-                username: handle.replace(/^@+/, ''),
-                handle,
-                accountName: handle,
-                accountImg: avatar
-            };
+            return { author, userName: author, username: handle.replace(/^@+/, ''), handle, accountName: handle, accountImg: avatar };
         }
 
         function resolveVideoRef(row) {
@@ -894,24 +358,18 @@
             const type = String(post.post_type || post.type || '').toLowerCase();
             if (type === 'short' || type === 'shorts') return true;
             const dur = Number(post.duration);
-            if (Number.isFinite(dur) && dur > 0 && dur <= 75) return true;
-            return false;
+            return Number.isFinite(dur) && dur > 0 && dur <= 75;
         }
 
         function trackVaultObjectUrl(url) {
-            if (url && url.startsWith("blob:")) {
-                activeVaultObjectUrls.add(url);
-            }
+            if (url && url.startsWith("blob:")) activeVaultObjectUrls.add(url);
             return url;
         }
 
         function revokeVaultObjectUrls() {
-            activeVaultObjectUrls.forEach((url) => {
-                try { URL.revokeObjectURL(url); } catch (_) {}
-            });
+            activeVaultObjectUrls.forEach((url) => { try { URL.revokeObjectURL(url); } catch (_) {} });
             activeVaultObjectUrls.clear();
         }
-
         window.addEventListener("pagehide", revokeVaultObjectUrls);
 
         function saveHomeSession(extra = {}) {
@@ -919,66 +377,35 @@
                 const existing = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || '{}');
                 const compactVideos = Array.isArray(displayedVideos)
                     ? displayedVideos.slice(0, 30).map(v => ({
-                        id: v.id,
-                        title: v.title,
-                        author: v.author,
-                        userName: v.userName || v.author,
-                        username: v.username || '',
-                        handle: v.handle || '',
-                        accountName: v.accountName || v.handle || '',
-                        accountImg: v.accountImg || '',
-                        url: v.url || v.video_url || '',
-                        video_url: v.video_url || v.url || '',
-                        mediaRef: resolveVideoRef(v),
-                        thumbnail: v.thumbnail || v.thumbnail_url || v.poster || '',
-                        duration: v.duration || '',
-                        post_type: v.post_type || '',
-                        views: v.views || 0,
-                        ignores: v.ignores || 0,
-                        forgiveness_used: Boolean(v.forgiveness_used),
-                        is_buried: Boolean(v.is_buried)
+                        id: v.id, title: v.title, author: v.author, userName: v.userName || v.author,
+                        username: v.username || '', handle: v.handle || '', accountName: v.accountName || v.handle || '',
+                        accountImg: v.accountImg || '', url: v.url || v.video_url || '', video_url: v.video_url || v.url || '',
+                        mediaRef: resolveVideoRef(v), thumbnail: v.thumbnail || v.thumbnail_url || v.poster || '',
+                        duration: v.duration || '', post_type: v.post_type || '', views: v.views || 0,
+                        ignores: v.ignores || 0, forgiveness_used: Boolean(v.forgiveness_used), is_buried: Boolean(v.is_buried)
                     }))
                     : [];
-
-                const payload = {
-                    ...existing,
-                    userVector: Array.isArray(userVector) ? [...userVector] : [0, 0, 0, 0, 0],
-                    displayedVideos: compactVideos,
-                    savedAt: Date.now(),
-                    ...extra
-                };
-                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+                    ...existing, userVector: Array.isArray(userVector) ? [...userVector] : [0,0,0,0,0],
+                    displayedVideos: compactVideos, savedAt: Date.now(), ...extra
+                }));
             } catch (_) {}
         }
 
         function restoreHomeSession() {
             try {
-                const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-                if (!raw) return null;
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed.userVector) && parsed.userVector.length === 5) {
-                    userVector = parsed.userVector.map(v => Number(v) || 0);
-                }
-                if (Array.isArray(parsed.displayedVideos)) {
-                    displayedVideos = parsed.displayedVideos;
-                }
+                const parsed = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null');
+                if (!parsed) return null;
+                if (Array.isArray(parsed.userVector) && parsed.userVector.length === 5) userVector = parsed.userVector.map(v => Number(v) || 0);
+                if (Array.isArray(parsed.displayedVideos)) displayedVideos = parsed.displayedVideos;
                 return parsed;
-            } catch (_) {
-                return null;
-            }
+            } catch (_) { return null; }
         }
 
         function navigateToSearch(rawQuery = "") {
             const query = String(rawQuery || "").trim();
-            const targetUrl = query
-                ? `search.html?query=${encodeURIComponent(query)}`
-                : "search.html";
-
-            try {
-                localStorage.setItem("zozen_last_search_query", query);
-                saveHomeSession({ lastSearchQuery: query });
-            } catch (_) {}
-
+            const targetUrl = query ? `search.html?query=${encodeURIComponent(query)}` : "search.html";
+            try { localStorage.setItem("zozen_last_search_query", query); saveHomeSession({ lastSearchQuery: query }); } catch (_) {}
             window.location.assign(targetUrl);
         }
 
@@ -986,10 +413,8 @@
             const searchForm = document.getElementById('searchForm');
             const searchInput = document.getElementById('searchInput');
             if (!searchForm || !searchInput) return;
-
             searchForm.setAttribute('action', 'search.html');
             searchForm.setAttribute('method', 'GET');
-
             searchForm.addEventListener('submit', (event) => {
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -999,10 +424,7 @@
 
         function openIndexedDbStore(dbName, storeName) {
             return new Promise((resolve) => {
-                if (!window.indexedDB) {
-                    resolve(null);
-                    return;
-                }
+                if (!window.indexedDB) return resolve(null);
                 const req = indexedDB.open(dbName, 1);
                 req.onupgradeneeded = (e) => {
                     const db = e.target.result;
@@ -1017,7 +439,6 @@
 
         async function getVaultMediaByRef(mediaRef) {
             if (!mediaRef) return "";
-
             const visualDb = await openIndexedDbStore(VISUAL_VAULT_DB, VISUAL_VAULT_STORE);
             if (visualDb && visualDb.objectStoreNames.contains(VISUAL_VAULT_STORE)) {
                 const visualSrc = await new Promise((resolve) => {
@@ -1028,7 +449,6 @@
                 });
                 if (visualSrc) return visualSrc;
             }
-
             const localDb = await openIndexedDbStore(LOCAL_VAULT_DB, LOCAL_VAULT_STORE);
             if (localDb && localDb.objectStoreNames.contains(LOCAL_VAULT_STORE)) {
                 return await new Promise((resolve) => {
@@ -1036,33 +456,24 @@
                     const req = tx.objectStore(LOCAL_VAULT_STORE).get(mediaRef);
                     req.onsuccess = () => {
                         const blob = req.result?.blob;
-                        if (!blob) return resolve("");
-                        resolve(trackVaultObjectUrl(URL.createObjectURL(blob)));
+                        resolve(blob ? trackVaultObjectUrl(URL.createObjectURL(blob)) : "");
                     };
                     req.onerror = () => resolve("");
                 });
             }
-
             return "";
         }
 
         function formatDuration(rawDuration) {
-            if (typeof rawDuration === 'string' && rawDuration.trim()) {
-                return rawDuration.trim();
-            }
+            if (typeof rawDuration === 'string' && rawDuration.trim()) return rawDuration.trim();
             const totalSeconds = Number(rawDuration);
-            if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) {
-                return "0:01";
-            }
+            if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return "0:01";
             const rounded = Math.max(1, Math.round(totalSeconds));
             const hours = Math.floor(rounded / 3600);
             const minutes = Math.floor((rounded % 3600) / 60);
             const seconds = rounded % 60;
             const secStr = String(seconds).padStart(2, '0');
-            if (hours > 0) {
-                return `${hours}:${String(minutes).padStart(2, '0')}:${secStr}`;
-            }
-            return `${minutes}:${secStr}`;
+            return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${secStr}` : `${minutes}:${secStr}`;
         }
 
         function hasActiveAccount() {
@@ -1072,12 +483,8 @@
                 if (!raw || raw === 'null' || raw === 'undefined') continue;
                 try {
                     const parsed = JSON.parse(raw);
-                    if (parsed && (parsed.username || parsed.accountName || parsed.email || parsed.id || parsed.name)) {
-                        return true;
-                    }
-                } catch {
-                    if (raw.trim()) return true;
-                }
+                    if (parsed && (parsed.username || parsed.accountName || parsed.email || parsed.id || parsed.name)) return true;
+                } catch { if (raw.trim()) return true; }
             }
             return false;
         }
@@ -1091,7 +498,6 @@
             const bannerText = document.getElementById('accountBannerText');
             const bannerBtn = document.getElementById('accountBannerBtn');
             if (!bannerText || !bannerBtn) return;
-
             if (hasActiveAccount()) {
                 bannerText.innerHTML = 'تم تفعيل حسابك — سيأتي تفاعل عند النشر<span class="cta-banner-sub">ابدأ بنشر أول مقطع لك ليصل إلى المتابعين والبحث.</span>';
                 bannerBtn.setAttribute('href', 'create2.html');
@@ -1108,12 +514,10 @@
             const profileTargetUrl = getProfileTargetUrl();
             const bellTargetUrl = getBellTargetUrl();
             const createTargetUrl = getCreateTargetUrl();
-
             const sidebarProfileLink = document.getElementById('sidebarProfileLink');
             const sidebarBellLink = document.getElementById('sidebarBellLink');
             const sidebarCreateLink = document.getElementById('sidebarCreateLink');
             const headerProfileLink = document.getElementById('headerProfileLink');
-
             if (sidebarProfileLink) sidebarProfileLink.setAttribute('href', profileTargetUrl);
             if (sidebarBellLink) sidebarBellLink.setAttribute('href', bellTargetUrl);
             if (sidebarCreateLink) sidebarCreateLink.setAttribute('href', createTargetUrl);
@@ -1125,19 +529,9 @@
         }
 
         function bindSidebarAccountNavigation() {
-            const map = [
-                ['sidebarProfileLink', getProfileTargetUrl],
-                ['sidebarBellLink', getBellTargetUrl],
-                ['sidebarCreateLink', getCreateTargetUrl]
-            ];
-            map.forEach(([id, getter]) => {
+            [['sidebarProfileLink', getProfileTargetUrl], ['sidebarBellLink', getBellTargetUrl], ['sidebarCreateLink', getCreateTargetUrl]].forEach(([id, getter]) => {
                 const el = document.getElementById(id);
-                if (el) {
-                    el.addEventListener('click', (event) => {
-                        event.preventDefault();
-                        window.location.href = getter();
-                    });
-                }
+                if (el) el.addEventListener('click', (event) => { event.preventDefault(); window.location.href = getter(); });
             });
         }
 
@@ -1150,7 +544,6 @@
             if (t.includes('pc') || t.includes('حاسوب') || t.includes('xbox') || t.includes('اكس بوكس') || t.includes('كرت')) vec[2] += 1.0;
             if (t.includes('america') || t.includes('امريكا') || t.includes('سفر') || t.includes('travel')) vec[3] += 1.0;
             if (t.includes('math') || t.includes('رياضيات') || t.includes('خوارزميات') || t.includes('vector')) vec[4] += 1.0;
-
             const mag = Math.sqrt(vec.reduce((sum, val) => sum + val * val, 0));
             return mag === 0 ? vec : vec.map(v => v / mag);
         }
@@ -1169,17 +562,35 @@
         function selectVideo(index, videoId) {
             if (isSelectingVideo) return;
             isSelectingVideo = true;
-            const post = displayedVideos[index] || displayedVideos.find(v => String(v.id) === String(videoId));
+
+            const post =
+                (videoId !== undefined && videoId !== null && String(videoId) !== ''
+                    ? displayedVideos.find(v => String(v.id) === String(videoId))
+                    : null) || displayedVideos[index];
+
             if (post) {
+                const resolvedUrl = post.url || post.video_url || '';
+                const normalizedPost = {
+                    ...post,
+                    url: resolvedUrl,
+                    video_url: resolvedUrl,
+                    mediaRef: resolveVideoRef(post),
+                    userName: post.userName || post.author || 'مستخدم',
+                    accountName: post.accountName || post.handle || '@user',
+                    accountImg: post.accountImg || post.avatar || ''
+                };
+
                 try {
-                    localStorage.setItem('zozen_selected_video', JSON.stringify(post));
-                    saveHomeSession({ selectedVideo: post });
+                    localStorage.setItem('selectedVideo', JSON.stringify(normalizedPost));
+                    localStorage.setItem('zozen_selected_video', JSON.stringify(normalizedPost));
+                    saveHomeSession({ selectedVideo: normalizedPost });
                 } catch (_) {}
+
                 const targetPage = getLongVideoTargetUrl();
-                const targetUrl = post.url || post.video_url || '';
                 const params = new URLSearchParams();
-                if (post.id !== undefined && post.id !== null) params.set('id', String(post.id));
-                if (targetUrl && isSafeMediaUrl(targetUrl)) params.set('url', targetUrl);
+                if (normalizedPost.id !== undefined && normalizedPost.id !== null && String(normalizedPost.id).trim() !== '') {
+                    params.set('id', String(normalizedPost.id));
+                }
                 const query = params.toString();
                 window.location.href = query ? `${targetPage}?${query}` : targetPage;
             }
@@ -1189,12 +600,24 @@
         function selectShortVideo(index, videoId) {
             if (isSelectingVideo) return;
             isSelectingVideo = true;
-            const post = displayedShorts[index] || displayedShorts.find(v => String(v.id) === String(videoId));
+
+            const post =
+                (videoId !== undefined && videoId !== null && String(videoId) !== ''
+                    ? displayedShorts.find(v => String(v.id) === String(videoId))
+                    : null) || displayedShorts[index];
+
             if (post) {
+                const normalizedShort = {
+                    ...post,
+                    url: post.url || post.video_url || '',
+                    video_url: post.video_url || post.url || '',
+                    mediaRef: resolveVideoRef(post)
+                };
                 try {
-                    localStorage.setItem('zozen_selected_short', JSON.stringify(post));
+                    localStorage.setItem('selectedVideo', JSON.stringify(normalizedShort));
+                    localStorage.setItem('zozen_selected_short', JSON.stringify(normalizedShort));
                 } catch (_) {}
-                window.location.href = `jjjj.html?id=${encodeURIComponent(post.id ?? index)}`;
+                window.location.href = `jjjj.html?id=${encodeURIComponent(normalizedShort.id ?? index)}`;
             }
             setTimeout(() => { isSelectingVideo = false; }, 500);
         }
@@ -1202,58 +625,35 @@
         function attachDurationListeners() {
             const roots = [document.getElementById('mainGrid'), document.getElementById('shortsTrack')].filter(Boolean);
             roots.forEach(root => {
-                const videos = root.querySelectorAll('video[data-duration-target]');
-                videos.forEach(vid => {
-                    const targetId = vid.getAttribute('data-duration-target');
-                    const labelEl = document.getElementById(targetId);
+                root.querySelectorAll('video[data-duration-target]').forEach(vid => {
+                    const labelEl = document.getElementById(vid.getAttribute('data-duration-target'));
                     if (!labelEl) return;
-
                     const updateTime = () => {
-                        if (Number.isFinite(vid.duration) && vid.duration > 0) {
-                            labelEl.textContent = formatDuration(vid.duration);
-                        }
+                        if (Number.isFinite(vid.duration) && vid.duration > 0) labelEl.textContent = formatDuration(vid.duration);
                     };
-
                     if (vid.readyState >= 1) updateTime();
-                    ['loadedmetadata', 'loadeddata', 'canplay', 'durationchange'].forEach(evtName => {
-                        vid.addEventListener(evtName, updateTime);
-                    });
+                    ['loadedmetadata', 'loadeddata', 'canplay', 'durationchange'].forEach(evtName => vid.addEventListener(evtName, updateTime));
                 });
             });
         }
 
         function bindCardClickEvents() {
-            const grid = document.getElementById('mainGrid');
-            grid.querySelectorAll('.video-card').forEach(card => {
-                card.addEventListener('click', () => {
-                    const idx = Number(card.getAttribute('data-video-index')) || 0;
-                    const vidId = card.getAttribute('data-video-id') || '';
-                    selectVideo(idx, vidId);
-                });
+            document.getElementById('mainGrid').querySelectorAll('.video-card').forEach(card => {
+                card.addEventListener('click', () => selectVideo(Number(card.getAttribute('data-video-index')) || 0, card.getAttribute('data-video-id') || ''));
             });
-
-            const track = document.getElementById('shortsTrack');
-            track.querySelectorAll('.short-card').forEach(card => {
-                card.addEventListener('click', () => {
-                    const idx = Number(card.getAttribute('data-short-index')) || 0;
-                    const vidId = card.getAttribute('data-video-id') || '';
-                    selectShortVideo(idx, vidId);
-                });
+            document.getElementById('shortsTrack').querySelectorAll('.short-card').forEach(card => {
+                card.addEventListener('click', () => selectShortVideo(Number(card.getAttribute('data-short-index')) || 0, card.getAttribute('data-video-id') || ''));
             });
         }
 
         async function hydrateVaultThumbnails(container) {
             if (!container) return;
-            const vaultVideos = container.querySelectorAll('video[data-media-ref]');
-            for (const vid of vaultVideos) {
+            for (const vid of container.querySelectorAll('video[data-media-ref]')) {
                 if (vid.getAttribute('src')) continue;
                 const ref = vid.getAttribute('data-media-ref');
                 if (!ref) continue;
                 const vaultSrc = await getVaultMediaByRef(ref);
-                if (vaultSrc && isSafeMediaUrl(vaultSrc)) {
-                    vid.src = vaultSrc;
-                    vid.load();
-                }
+                if (vaultSrc && isSafeMediaUrl(vaultSrc)) { vid.src = vaultSrc; vid.load(); }
             }
         }
 
@@ -1261,44 +661,35 @@
             const attr = resolveVideoAttribution(post);
             const safeAuthor = escapeHtml(attr.author);
             const showHandle = attr.handle && attr.handle.toLowerCase() !== attr.author.toLowerCase();
-            const handleHtml = showHandle ? `<span class="handle-pill">${escapeHtml(attr.handle)}</span>` : '';
-            return `<i class="fas fa-user"></i><span>${safeAuthor}</span>${handleHtml}`;
+            return `<i class="fas fa-user"></i><span>${safeAuthor}</span>${showHandle ? `<span class="handle-pill">${escapeHtml(attr.handle)}</span>` : ''}`;
         }
 
         function renderShortsLine(shortsList) {
             const track = document.getElementById('shortsTrack');
             if (!track) return;
-
             const activeShorts = (Array.isArray(shortsList) ? shortsList : []).filter(s => !s.is_buried);
             displayedShorts = activeShorts;
-
             if (activeShorts.length === 0) {
                 track.innerHTML = `<div class="shorts-empty">لا توجد فيديوهات قصيرة في Shorts Zozen حالياً. أضف مقطعاً من زر "إضافة شورت".</div>`;
                 return;
             }
-
-            let html = '';
-            activeShorts.forEach((post, i) => {
+            track.innerHTML = activeShorts.map((post, i) => {
                 const safeTitle = escapeHtml(post.title || 'Short Zozen');
                 const safeId = escapeHtml(post.id ?? i);
                 const safeMediaRef = escapeHtml(resolveVideoRef(post));
                 const durationId = `short_dur_${i}_${String(post.id ?? i).replace(/[^a-zA-Z0-9_-]/g, '')}`;
-                const initialDuration = escapeHtml(formatDuration(post.duration));
-
                 const thumbSource = post.thumbnail || post.thumbnail_url || post.poster || post.url || post.video_url || '';
                 const safeThumb = isSafeMediaUrl(thumbSource) ? escapeHtml(thumbSource) : '';
                 const isImageThumb = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(thumbSource) || /^data:image\//i.test(thumbSource);
-
                 const mediaTag = isImageThumb
                     ? `<img src="${safeThumb}" alt="${safeTitle}" loading="lazy">`
                     : `<video src="${safeThumb}" data-media-ref="${safeMediaRef}" preload="metadata" muted playsinline data-duration-target="${durationId}"></video>`;
-
-                html += `
+                return `
                     <div class="short-card" data-short-index="${i}" data-video-id="${safeId}">
                         <div class="short-thumb-wrap">
                             ${mediaTag}
                             <span class="short-tag">SHORTS ZOZEN</span>
-                            <span class="short-duration" id="${durationId}">${initialDuration}</span>
+                            <span class="short-duration" id="${durationId}">${escapeHtml(formatDuration(post.duration))}</span>
                         </div>
                         <div class="short-meta">
                             <span class="short-title">${safeTitle}</span>
@@ -1306,9 +697,7 @@
                         </div>
                     </div>
                 `;
-            });
-
-            track.innerHTML = html;
+            }).join('');
             bindCardClickEvents();
             attachDurationListeners();
             hydrateVaultThumbnails(track);
@@ -1318,30 +707,24 @@
             const grid = document.getElementById('mainGrid');
             let htmlContent = '';
             let activeCount = 0;
-
             scoredPosts.forEach((post, i) => {
                 if (post.is_buried) return;
                 activeCount++;
-                const idxVal = post.originalIndex !== undefined ? post.originalIndex : i;
                 const safeTitle = escapeHtml(post.title || 'Untitled');
                 const safeId = escapeHtml(post.id ?? i);
                 const safeMediaRef = escapeHtml(resolveVideoRef(post));
                 const durationId = `dur_${i}_${String(post.id ?? i).replace(/[^a-zA-Z0-9_-]/g, '')}`;
-                const initialDuration = escapeHtml(formatDuration(post.duration));
-
                 const thumbSource = post.thumbnail || post.thumbnail_url || post.poster || post.url || post.video_url || '';
                 const safeThumb = isSafeMediaUrl(thumbSource) ? escapeHtml(thumbSource) : '';
                 const isImageThumb = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(thumbSource) || /^data:image\//i.test(thumbSource);
-
                 const mediaTag = isImageThumb
                     ? `<img class="video-thumb" src="${safeThumb}" alt="${safeTitle}" loading="lazy">`
                     : `<video class="video-thumb" src="${safeThumb}" data-media-ref="${safeMediaRef}" preload="metadata" muted playsinline data-duration-target="${durationId}"></video>`;
-
                 htmlContent += `
-                    <div class="video-card" data-video-index="${Number(idxVal) || 0}" data-video-id="${safeId}">
+                    <div class="video-card" data-video-index="${i}" data-video-id="${safeId}">
                         <div class="thumb-wrapper">
                             ${mediaTag}
-                            <span class="video-duration-label" id="${durationId}">${initialDuration}</span>
+                            <span class="video-duration-label" id="${durationId}">${escapeHtml(formatDuration(post.duration))}</span>
                         </div>
                         <div class="video-info-area">
                             <span class="video-title">${safeTitle}</span>
@@ -1350,18 +733,10 @@
                     </div>
                 `;
             });
-
             if (activeCount === 0) {
-                grid.innerHTML = `
-                    <div class="multi-lang-msg">
-                        <span class="lang-en">No active videos available.</span>
-                        <span class="lang-ar">لا توجد فيديوهات متاحة حالياً.</span>
-                        <span class="lang-ru">Нет доступных видео.</span>
-                    </div>
-                `;
+                grid.innerHTML = `<div class="multi-lang-msg"><span class="lang-en">No active videos available.</span><span class="lang-ar">لا توجد فيديوهات متاحة حالياً.</span><span class="lang-ru">Нет доступных видео.</span></div>`;
                 return;
             }
-
             grid.innerHTML = htmlContent;
             bindCardClickEvents();
             attachDurationListeners();
@@ -1369,9 +744,8 @@
         }
 
         function mergeLocalPosts(localPosts = []) {
-            const keys = [R2_INDEX_CACHE_KEY, 'all_published_videos', 'publishedVideos'];
             const combined = [...localPosts];
-            keys.forEach((key) => {
+            [R2_INDEX_CACHE_KEY, 'all_published_videos', 'publishedVideos'].forEach((key) => {
                 try {
                     const list = JSON.parse(localStorage.getItem(key) || '[]');
                     if (Array.isArray(list)) combined.push(...list);
@@ -1404,33 +778,17 @@
         function normalizeWorkerVideo(row, idx = 0, directory = accountDirectory) {
             if (!row || typeof row !== 'object') return null;
             const rawKey = String(row.storage_key || row.key || row.object_key || '').replace(/^\/+/, '');
-            const rawUrl = String(
-                row.url ||
-                row.video_url ||
-                row.r2_url ||
-                row.stream_url ||
-                (rawKey ? `${R2_PUBLIC_BASE}/${rawKey}` : '')
-            ).trim();
-
+            const rawUrl = String(row.url || row.video_url || row.r2_url || row.stream_url || (rawKey ? `${R2_PUBLIC_BASE}/${rawKey}` : '')).trim();
             const attr = resolveVideoAttribution(row, directory);
-
             return {
                 ...row,
                 id: row.id ?? row.video_id ?? rawKey ?? `r2_${idx}`,
                 title: String(row.title || row.name || 'Untitled').trim(),
-                author: attr.author,
-                userName: attr.userName,
-                username: attr.username,
-                handle: attr.handle,
-                accountName: attr.accountName,
-                accountImg: attr.accountImg,
-                url: rawUrl,
-                video_url: rawUrl,
-                storage_key: rawKey || row.storage_key || '',
+                author: attr.author, userName: attr.userName, username: attr.username, handle: attr.handle,
+                accountName: attr.accountName, accountImg: attr.accountImg,
+                url: rawUrl, video_url: rawUrl, storage_key: rawKey || row.storage_key || '',
                 thumbnail: row.thumbnail || row.thumbnail_url || row.poster || '',
-                duration: row.duration ?? '',
-                is_buried: Boolean(row.is_buried),
-                originalIndex: idx
+                duration: row.duration ?? '', is_buried: Boolean(row.is_buried), originalIndex: idx
             };
         }
 
@@ -1438,9 +796,7 @@
             bindSearchNavigation();
             bindSidebarAccountNavigation();
             syncProfileLinks();
-
             const restored = restoreHomeSession();
-
             if (supabaseClient) {
                 try {
                     const { data } = await supabaseClient.auth.getSession();
@@ -1456,10 +812,8 @@
                     }
                 } catch (_) {}
             }
-
             syncProfileLinks();
             accountDirectory = buildAccountDirectory();
-
             const cachedCombined = dedupePosts([
                 ...(restored && Array.isArray(restored.displayedVideos) ? restored.displayedVideos : []),
                 ...mergeLocalPosts()
@@ -1473,11 +827,7 @@
 
             if (typeof BroadcastChannel !== "undefined") {
                 const ch = new BroadcastChannel(VIDEOS_CHANNEL_NAME);
-                ch.onmessage = (event) => {
-                    if (event.data?.type === "VIDEO_PUBLISHED") {
-                        loadAndProcessVideosFromCloud();
-                    }
-                };
+                ch.onmessage = (event) => { if (event.data?.type === "VIDEO_PUBLISHED") loadAndProcessVideosFromCloud(); };
             }
 
             await loadAndProcessVideosFromCloud();
@@ -1486,47 +836,22 @@
         async function loadAndProcessVideosFromCloud() {
             const localPosts = mergeLocalPosts();
             let remoteRaw = [];
-
             try {
-                const res = await fetch(WORKER_VIDEOS_URL, {
-                    method: "GET",
-                    cache: "no-store",
-                    headers: { "Accept": "application/json" }
-                });
-                if (res.ok) {
-                    const payload = await res.json();
-                    remoteRaw = extractWorkerList(payload);
-                }
+                const res = await fetch(WORKER_VIDEOS_URL, { method: "GET", cache: "no-store", headers: { "Accept": "application/json" } });
+                if (res.ok) remoteRaw = extractWorkerList(await res.json());
             } catch (_) {}
 
             accountDirectory = buildAccountDirectory(remoteRaw);
-
-            const remotePosts = remoteRaw
-                .map((r, i) => normalizeWorkerVideo(r, i, accountDirectory))
-                .filter(Boolean);
-
+            const remotePosts = remoteRaw.map((r, i) => normalizeWorkerVideo(r, i, accountDirectory)).filter(Boolean);
             if (remotePosts.length > 0) {
-                try {
-                    localStorage.setItem(R2_INDEX_CACHE_KEY, JSON.stringify(remotePosts.slice(0, 500)));
-                } catch (_) {}
+                try { localStorage.setItem(R2_INDEX_CACHE_KEY, JSON.stringify(remotePosts.slice(0, 500))); } catch (_) {}
             }
-
-            const normalizedLocal = localPosts
-                .map((r, i) => normalizeWorkerVideo(r, i, accountDirectory))
-                .filter(Boolean);
-
-            const merged = dedupePosts([...remotePosts, ...normalizedLocal]).map((row, idx) => ({
-                ...row,
-                originalIndex: idx
+            const normalizedLocal = localPosts.map((r, i) => normalizeWorkerVideo(r, i, accountDirectory)).filter(Boolean);
+            const merged = dedupePosts([...remotePosts, ...normalizedLocal]).map((row, idx) => ({ ...row, originalIndex: idx }));
+            const scored = merged.filter(p => !p.is_buried).map((post) => ({
+                ...post,
+                score: calculateCosineSimilarity(userVector, textToVector(`${post.title || ''} ${post.author || ''} ${post.handle || ''}`))
             }));
-
-            const scored = merged
-                .filter(p => !p.is_buried)
-                .map((post) => {
-                    const vec = textToVector(`${post.title || ''} ${post.author || ''} ${post.handle || ''}`);
-                    const sim = calculateCosineSimilarity(userVector, vec);
-                    return { ...post, score: sim };
-                });
 
             displayedVideos = scored;
             renderShortsLine(scored.filter(isShortPost));
@@ -1534,7 +859,6 @@
             saveHomeSession();
         }
 
-        // PWA Service Worker registration
         if ("serviceWorker" in navigator) {
             window.addEventListener("load", () => {
                 navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch((err) => {
